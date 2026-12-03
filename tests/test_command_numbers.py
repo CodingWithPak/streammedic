@@ -72,14 +72,11 @@ def test_every_services_name_position_is_inside_the_returned_properties():
     )
 
 
-def test_the_crashes_path_positions_in_the_command_are_the_constants():
-    found = re.findall(r"\$i=@\{([^}]*)\}\[\[int\]\$_\.Id\]", crashes.COMMAND)
-    assert len(found) == 1
-    positions = {
-        int(event): int(at)
-        for event, at in (pair.split("=") for pair in found[0].split(";"))
-    }
-    assert positions == crashes.APP_PATH_PROPERTY
+def test_the_crashes_command_reads_each_path_from_its_known_position():
+    # Written out as literals: Application Error (1000) keeps the path in
+    # property 10 and Application Hang (1002) in property 5.
+    assert "$i=@{1000=10;1002=5}[[int]$_.Id]" in crashes.COMMAND
+    assert crashes.APP_PATH_PROPERTY == {1000: 10, 1002: 5}
 
 
 def test_the_rules_hold_no_second_copy_of_a_collector_number():
