@@ -72,11 +72,15 @@ unknown:
   GB)" with it off.
 - With names shown, a lower-case program name can start a sentence ("garage-racer.exe
   crashed ...").
+- When building the text fails, text mode says personal details could not be hidden even
+  with `--show-identifying`; the window says "The scan could not finish." when hiding is
+  off.
 
 ## Shape: where a change would touch several places
 
 From the shape check of 2026-11-25, with its numbers. Number 1 (the hiding choice set in two
-places) was done. None of the rest is a fault today.
+places) and number 6 (each view's own words and order) were done. None of the rest is a fault
+today.
 
 - **2. What each command returns is described three times**: in the command, in the rules
   and in `tests/builders.py`. Nothing checks the services builder against the real services
@@ -86,9 +90,6 @@ places) was done. None of the rest is a fault today.
   copy of one matching rule.
 - **5. The list of checks is copied by hand in the tests.** A fifth check would sit outside
   the hiding proof while those tests still pass. Do this one first if a check is added.
-- **6. The window and text mode** each keep their own words for severity, for "could not
-  check" and for the verdict sentence. This one is in the way of "Asked for, not built":
-  every new sentence has to be written twice.
 
 ## Improvements
 
@@ -116,4 +117,8 @@ places) was done. None of the rest is a fault today.
   tests in `tests/test_hidden_closed.py` are extended to cover it.
 - The hiding choice is set once, in `scan.build_report`; no other function takes it as a
   second value (`tests/test_hiding_one_owner.py`).
+- The views place words and decide nothing. Sentences and severity words live in the core
+  (`verdict`, `messages`); the order of checks and findings and which rows stay open live
+  in `listing`. `tests/shape_test.py` holds this; a new window module is added to its
+  `VIEWS`.
 - Closing the window ends every process the tool started.
