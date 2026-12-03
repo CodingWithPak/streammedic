@@ -132,7 +132,7 @@ def test_d3_text_mode_shows_fixed_error_lines_and_no_names():
     assert code == 0
     printed = out.getvalue()
     assert "Robin" not in printed and "NAS" not in printed
-    assert "Devices: could not check." in printed
+    assert "Devices: Could not check." in printed
 
 
 def test_d3_text_mode_with_hiding_off_still_shows_the_reason():

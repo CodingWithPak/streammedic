@@ -12,8 +12,6 @@ says what each row holds.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -25,26 +23,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pchealth import verdict
+from pchealth import listing, messages, verdict
 from pchealth.model import (
     Finding,
-    NotSafeError,
     Report,
     Severity,
     ShownResult,
     Status,
+    require_raw_report,
 )
 from pchealth.window import theme
 
-SEVERITY_WORDS = {Severity.BAD: "Problem", Severity.WARN: "Warning"}
+# Style names for the severity, read by the style sheet; not words.
 SEVERITY_LEVELS = {Severity.BAD: "bad", Severity.WARN: "warn"}
-COULD_NOT = "Could not check."
-_RANK = {
-    Status.BAD: 0,
-    Status.WARN: 1,
-    Status.COULD_NOT_CHECK: 2,
-    Status.OK: 3,
-}
 
 
 def plain_label(text: str, name: str, wrap: bool = True) -> QLabel:
@@ -83,7 +74,7 @@ class _Header(QWidget):
         title = plain_label(finding.title, "title")
         title.setProperty("level", SEVERITY_LEVELS.get(finding.severity))
         top.addWidget(title, 1)
-        word = SEVERITY_WORDS.get(finding.severity, "")
+        word = messages.severity_word(finding.severity)
         severity = plain_label(word, "severity", wrap=False)
         severity.setProperty("level", SEVERITY_LEVELS.get(finding.severity))
         severity.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Minimum)
@@ -199,7 +190,8 @@ class FindingRow(QWidget):
         layout.setSpacing(8)
         layout.addWidget(plain_label(self.finding.means, "means"))
         if self.finding.do:
-            layout.addWidget(plain_label("What to do", "stephead"))
+            heading = plain_label(messages.STEPS_HEADING, "stephead")
+            layout.addWidget(heading)
             steps = QGridLayout()
             steps.setHorizontalSpacing(10)
             steps.setVerticalSpacing(6)
@@ -244,7 +236,7 @@ class CheckBand(QWidget):
         # band only places them, in the OK-line and note styles.
         hidden = verdict.of_check(result)
         if result.status is Status.COULD_NOT_CHECK:
-            text = f"{COULD_NOT} {result.reason}".strip()
+            text = messages.could_not_check(result.reason)
             column.addWidget(self._line(text, "reason"))
         elif hidden.instead:
             column.addWidget(self._line(hidden.instead, "okline"))
@@ -270,44 +262,6 @@ class CheckBand(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt's name
         """Draw the rule above the band."""
         _rule(self, theme.RULE)
-
-
-_STATUS_OF_SHOWN = {Severity.BAD: Status.BAD, Severity.WARN: Status.WARN}
-
-
-def _shown_rank(result: ShownResult) -> int:
-    """Where a check sorts, by the worst finding it actually shows.
-
-    A check whose findings were all left out as older sorts with the
-    quiet checks; one that could not run keeps its place. With nothing
-    left out this is the rank of the check's own status.
-    """
-    if result.status is Status.COULD_NOT_CHECK:
-        return _RANK[Status.COULD_NOT_CHECK]
-    worst = max(
-        (item.severity for item in result.findings),
-        key=lambda severity: severity.value,
-        default=Severity.OK,
-    )
-    return _RANK[_STATUS_OF_SHOWN.get(worst, Status.OK)]
-
-
-def ordered(results: Sequence[ShownResult]) -> list[ShownResult]:
-    """Checks with the worst shown news first; the given order breaks ties."""
-    return sorted(results, key=_shown_rank)
-
-
-def _holds(opened: set, check: str, key: tuple[int, ...]) -> bool:
-    """True when a row with this ``key`` shows an open finding.
-
-    A row shows a finding when their keys are equal, or when the row is
-    the group that hiding made of it (its key starts the finding's); see
-    ``Finding.key``. A finding that was a group and is now several rows
-    has no row.
-    """
-    return bool(key) and any(
-        name == check and found[: len(key)] == key for name, found in opened
-    )
 
 
 class CheckList(QWidget):
@@ -345,17 +299,15 @@ class CheckList(QWidget):
         anything but a raw ``Report`` raises ``NotSafeError`` before a
         row is made.
         """
-        if type(report) is not Report:
-            raise NotSafeError("only a raw report can be shown")
-        results = report.shown().results
+        results = require_raw_report(report).shown().results
         self.clear()
-        for result in ordered(results):
+        for result in listing.ordered(results):
             band = CheckBand(result)
             for row in band.rows:
                 row.header.focused.connect(
                     lambda row=row: self.row_focused.emit(row)
                 )
-                if _holds(opened, result.name, row.finding.key):
+                if listing.holds(opened, result.name, row.finding.key):
                     row.set_open(True)
             self.bands.append(band)
             self._layout.addWidget(band)

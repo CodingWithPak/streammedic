@@ -157,7 +157,7 @@ def test_with_a_failed_check_nothing_new_is_said_of_the_checks_that_ran():
         "Nothing new in the last 7 days in the checks that ran. "
         "One older problem is hidden."
     )
-    assert f"{h.NAMES[1]}: could not check." in printed(finished)
+    assert f"{h.NAMES[1]}: Could not check." in printed(finished)
 
 
 def test_the_hidden_phrase_names_the_seriousness():

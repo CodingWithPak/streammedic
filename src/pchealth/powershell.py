@@ -64,6 +64,8 @@ HANDLER = (
 
 ACCESS_DENIED = "Windows refused access to this information for a normal user"
 QUERY_FAILED = "Windows reported an error while reading this information"
+# The reason a check gives when the scan was cancelled while it ran.
+CANCELLED = "The scan was cancelled"
 
 _RELATIVE_PATH = Path("WindowsPowerShell") / "v1.0"
 _EXECUTABLE = "powershell.exe"
@@ -184,7 +186,7 @@ def run_json(
     except Exception:  # noqa: BLE001 - any failure is "could not check"
         return could_not_check("PowerShell could not be started")
     if output.cancelled:
-        return could_not_check("The scan was cancelled")
+        return could_not_check(CANCELLED)
     if output.too_large:
         return could_not_check(
             "PowerShell returned more output than this check reads"

@@ -29,7 +29,7 @@ from pchealth.model import (
     Status,
 )
 from pchealth.children import ChildOwner
-from pchealth.powershell import PsResult, Runner, could_not_check
+from pchealth.powershell import CANCELLED, PsResult, Runner, could_not_check
 from pchealth.collectors import crashes as crashes_collector
 from pchealth.collectors import devices as devices_collector
 from pchealth.collectors import disk_memory as disk_memory_collector
@@ -49,7 +49,6 @@ RELEASE_SECONDS = 10.0
 # what is known.
 INCOMPLETE = Note.INCOMPLETE
 
-CANCELLED = "The scan was cancelled"
 TOO_LONG = "This check took too long"
 FAILED = "This check failed unexpectedly"
 

@@ -103,9 +103,9 @@ def test_finding_shows_title_found_means_and_numbered_steps():
 def test_all_good_and_could_not_check_lines():
     text = textview.render_report(sample_report(hidden=False))
     assert "Crashes: No crashes found." in text
-    assert "Devices: could not check. No access." in text
+    assert "Devices: Could not check. No access." in text
     hidden = textview.render_report(sample_report())
-    assert "Devices: could not check. " + HIDDEN_REASON in hidden
+    assert "Devices: Could not check. " + HIDDEN_REASON in hidden
 
 
 def test_stream_safe_output_has_no_identifying_text():

@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from pchealth import children, scan, verdict
-from pchealth.model import NotSafeError, Report
+from pchealth.model import require_raw_report
 from pchealth.window import theme
 from pchealth.window.findings import CheckList, plain_label
 from pchealth.window.switch import Switch
@@ -269,9 +269,7 @@ class MainWindow(QMainWindow):
             report = scan.report_of(self._finished, hidden, show_all=show_all)
             # The rows build the shown text from the raw report
             # themselves; only a raw report is accepted.
-            if type(report) is not Report:
-                raise NotSafeError("only a raw report can be shown")
-            words = verdict.of_report(report.shown())
+            words = verdict.of_report(require_raw_report(report).shown())
         except Exception:  # noqa: BLE001 - show nothing rather than leak
             self.checks.clear()
             if hidden:

@@ -13,24 +13,18 @@ import threading
 import unicodedata
 from collections.abc import Callable, Sequence
 
-from pchealth import scan, verdict
+from pchealth import listing, messages, scan, verdict
 from pchealth.model import (
     Finding,
-    NotSafeError,
     Report,
     ShownReport,
     ShownResult,
     Status,
+    require_raw_report,
 )
 
-_SEVERITY_WORDS = {0: "OK", 1: "Warning", 2: "Problem"}
 _INDENT = "  "
-HIDING_FAILED = (
-    "Could not hide identifying details, so nothing is shown. "
-    "Run again, or use --show-identifying on a private screen."
-)
-# Owned here because it names this view's own option.
-SHOW_ALL_HINT = "Use --show-all to see older results."
+HIDING_FAILED = f"{verdict.HIDE_FAILED} {messages.HIDE_FAILED_HINT}"
 
 
 def sanitize(text: str) -> str:
@@ -48,12 +42,12 @@ def sanitize(text: str) -> str:
 
 
 def _finding_lines(item: Finding) -> list[str]:
-    word = _SEVERITY_WORDS[item.severity.value]
+    word = messages.severity_word(item.severity)
     lines = [
         f"{_INDENT}[{word}] {sanitize(item.title)}",
         f"{_INDENT * 2}Found: {sanitize(item.found)}",
         f"{_INDENT * 2}Means: {sanitize(item.means)}",
-        f"{_INDENT * 2}What to do:",
+        f"{_INDENT * 2}{messages.STEPS_HEADING}:",
     ]
     for number, step in enumerate(item.do, start=1):
         lines.append(f"{_INDENT * 3}{number}. {sanitize(step)}")
@@ -66,7 +60,8 @@ def _check_lines(result: ShownResult) -> list[str]:
     name = sanitize(result.name)
     hidden = verdict.of_check(result)
     if result.status is Status.COULD_NOT_CHECK:
-        lines = [f"{name}: could not check. {sanitize(result.reason)}"]
+        reason = messages.could_not_check(sanitize(result.reason))
+        lines = [f"{name}: {reason}"]
     elif hidden.instead:
         lines = [f"{name}: {hidden.instead}"]
     elif not result.findings:
@@ -88,11 +83,11 @@ def _render(report: ShownReport) -> str:
         f"Verdict: {verdict.light_word(words.lamp)}. "
         f"{words.sentence} {words.line}."
     ]
-    for result in report.results:
+    for result in listing.ordered(report.results):
         lines.append("")
         lines += _check_lines(result)
     if report.dropped:
-        lines += ["", SHOW_ALL_HINT]
+        lines += ["", messages.SHOW_ALL_HINT]
     return "\n".join(lines) + "\n"
 
 
@@ -103,9 +98,7 @@ def render_report(report: Report) -> str:
     is built from it here, on every call. Anything else raises
     ``NotSafeError`` before anything is printed.
     """
-    if type(report) is not Report:
-        raise NotSafeError("only a raw report can be shown")
-    return _render(report.shown())
+    return _render(require_raw_report(report).shown())
 
 
 def print_report(report: Report, write: Callable[[str], object]) -> int:

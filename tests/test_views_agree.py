@@ -68,8 +68,8 @@ def text_mode(finished, hidden):
             texts.append(line.split("] ", 1)[1])
         elif line.startswith("    Found: "):
             texts.append(line.removeprefix("    Found: "))
-        elif ": could not check. " in line:
-            texts.append(line.split(": could not check. ", 1)[1])
+        elif ": Could not check. " in line:
+            texts.append(line.split(": Could not check. ", 1)[1])
     return sorted(texts), written[0]
 
 

@@ -420,6 +420,17 @@ class Report(_Lights):
         return ShownReport(results, self.hidden)
 
 
+def require_raw_report(report: object) -> Report:
+    """Return ``report`` if it is a raw ``Report``.
+
+    A view calls this before it shows anything: anything else, a shown
+    report included, raises ``NotSafeError``.
+    """
+    if type(report) is not Report:
+        raise NotSafeError("only a raw report can be shown")
+    return report
+
+
 @dataclass(frozen=True)
 class ShownReport(_Lights):
     """A report as a view shows it, made only by ``Report.shown``.

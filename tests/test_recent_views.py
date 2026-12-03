@@ -57,8 +57,6 @@ def text_contents(text):
         elif not line.startswith(" "):
             name, _, rest = line.partition(":")
             rest = rest.strip()
-            if rest.startswith("could not check. "):
-                rest = "Could not check. " + rest[len("could not check. ") :]
             checks[name] = [rest] if rest else []
         elif line.startswith("  [") and "] " in line:
             checks[name].append(line.split("] ", 1)[1])
@@ -84,7 +82,7 @@ def test_each_kind_of_check_prints_its_place_and_notes():
     assert tail[added + 1] == note
     assert "  [Warning] New stop" in tail[:added]
     assert "Old stop" not in text and "Old crash" not in text
-    assert "Devices: could not check." in text
+    assert "Devices: Could not check." in text
     assert all(block for block in text_contents(text).values())
 
 
