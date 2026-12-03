@@ -17,7 +17,7 @@ from pchealth import devicetext
 from pchealth.devicekind import Kind
 from pchealth.devicemaker import maker_of
 from pchealth.model import CheckResult, Finding, Note, Severity, ToolNote
-from pchealth.verdict import count_words
+from pchealth.numberwords import count_words
 from pchealth.powershell import PsResult
 from pchealth.rules._common import (
     LOOK_BACK_DAYS,

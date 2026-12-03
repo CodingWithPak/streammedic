@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum, StrEnum
 
+from pchealth.numberwords import count_words
+
 
 class Severity(Enum):
     """How serious one finding is."""
@@ -144,8 +146,6 @@ class ToolNote(str):
         if note is Note.HEALTH_UNREAD:
             if type(count) is not int or count < 1:
                 raise NotSafeError("this note takes a whole count")
-            from pchealth.verdict import count_words
-
             disks = (
                 "one disk"
                 if count == 1

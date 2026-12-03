@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from pchealth.lookback import RECENT_DAYS
 from pchealth.model import Light, Report, ShownReport, ShownResult
+from pchealth.numberwords import count_words
 
 SCANNING = "Looking at this PC…"
 SCANNING_LINE = "Reading the event logs, devices, disk and memory."
@@ -34,20 +35,6 @@ LIGHT_WORDS = {
 }
 NO_LIGHT = "no light"
 
-_NUMBER_WORDS = (
-    "No",
-    "One",
-    "Two",
-    "Three",
-    "Four",
-    "Five",
-    "Six",
-    "Seven",
-    "Eight",
-    "Nine",
-    "Ten",
-)
-
 
 @dataclass(frozen=True)
 class Verdict:
@@ -56,11 +43,6 @@ class Verdict:
     sentence: str
     line: str
     lamp: Light | None
-
-
-def count_words(count: int) -> str:
-    """A small number as a word, a larger one as digits."""
-    return _NUMBER_WORDS[count] if count < len(_NUMBER_WORDS) else str(count)
 
 
 def light_word(lamp: Light | None) -> str:
