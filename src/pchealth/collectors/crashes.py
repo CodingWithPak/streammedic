@@ -24,7 +24,24 @@ SYSTEM_EVENT_CAP = 200
 APPLICATION_EVENT_CAP = 500
 # The property that holds the program's path, by event number:
 # Application Error (1000) and Application Hang (1002).
-APP_PATH_PROPERTY = {1000: 10, 1002: 5}
+APP_CRASH_EVENT = 1000
+APP_HANG_EVENT = 1002
+APP_PATH_PROPERTY = {APP_CRASH_EVENT: 10, APP_HANG_EVENT: 5}
+# The System events: an unexpected shutdown (Kernel-Power), a blue
+# screen (bugcheck report) and an unexpected shutdown noted at the next
+# start (EventLog). The rules import these numbers.
+KERNEL_POWER_EVENT = 41
+BLUE_SCREEN_EVENT = 1001
+DIRTY_SHUTDOWN_EVENT = 6008
+SYSTEM_EVENT_IDS = (
+    KERNEL_POWER_EVENT,
+    BLUE_SCREEN_EVENT,
+    DIRTY_SHUTDOWN_EVENT,
+)
+APPLICATION_EVENT_IDS = tuple(APP_PATH_PROPERTY)
+# The event-number lists in COMMAND, in the order they appear.
+# ``tests/test_command_numbers.py`` holds the literal command text to them.
+EVENT_QUERIES = (SYSTEM_EVENT_IDS, APPLICATION_EVENT_IDS)
 
 # The path is made into one value: ASCII spaces and tabs trimmed from
 # both ends, only the letters A to Z put in lower case (Windows names

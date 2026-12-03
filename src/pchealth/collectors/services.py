@@ -15,6 +15,30 @@ from pchealth.textlimit import MAX_TEXT_CHARS
 
 # The most events the query reads.
 EVENT_CAP = 200
+# Which property of each event holds the service name (0 is the first).
+# Most events start with the name; 7009 starts with the timeout in
+# milliseconds ("A timeout was reached (%1 milliseconds) while waiting
+# for the %2 service to connect"), so its name is the second property.
+# The keys are the one definition of the event numbers the command asks
+# for; the rules import both. ``tests/test_command_numbers.py`` holds the
+# literal command text to them.
+NAME_POSITION = {
+    7000: 0,
+    7009: 1,
+    7023: 0,
+    7024: 0,
+    7031: 0,
+    7034: 0,
+}
+EVENT_IDS = tuple(NAME_POSITION)
+# How many properties of each event the command returns.
+PROPERTY_COUNT = 2
+# A service that times out logs 7009 for the timeout and then 7000 for
+# the failed start (see the rules).
+START_TIMEOUT_EVENT = 7009
+START_FAILED_EVENT = 7000
+# The event-number lists in COMMAND, in the order they appear.
+EVENT_QUERIES = (EVENT_IDS,)
 # Each property is returned cut to MAX_TEXT_CHARS characters. The full
 # length of each is returned too (``lens``), so a name that was cut is
 # never taken for a listed one, and the SHA-256 digest of each whole

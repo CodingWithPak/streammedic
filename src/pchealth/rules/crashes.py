@@ -18,6 +18,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from pchealth.collectors.crashes import (
+    APP_CRASH_EVENT,
+    APP_HANG_EVENT,
+    BLUE_SCREEN_EVENT,
+    DIRTY_SHUTDOWN_EVENT,
+    KERNEL_POWER_EVENT,
+)
 from pchealth.model import CheckResult, Finding, Severity
 from pchealth.programkind import (
     Kind,
@@ -52,7 +59,6 @@ BELOW_WARNING_LINE = (
     "days, below the warning level."
 )
 
-BLUE_SCREEN_EVENT = 1001
 # Only these sources log a blue screen as event 1001 in the System log.
 # Other sources use the same number for unrelated things (compared in
 # lower case).
@@ -64,11 +70,9 @@ BLUE_SCREEN_PROVIDERS = frozenset(
 # from the Hyper-V hypervisor is a launch failure, not a shutdown).
 # Sources are compared in lower case.
 SHUTDOWN_PROVIDERS = {
-    41: "microsoft-windows-kernel-power",
-    6008: "eventlog",
+    KERNEL_POWER_EVENT: "microsoft-windows-kernel-power",
+    DIRTY_SHUTDOWN_EVENT: "eventlog",
 }
-APP_CRASH_EVENT = 1000
-APP_HANG_EVENT = 1002
 APP_PROVIDERS = {
     APP_CRASH_EVENT: "application error",
     APP_HANG_EVENT: "application hang",

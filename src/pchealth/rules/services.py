@@ -15,6 +15,11 @@ import dataclasses
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from pchealth.collectors.services import (
+    NAME_POSITION,
+    START_FAILED_EVENT,
+    START_TIMEOUT_EVENT,
+)
 from pchealth.model import CheckResult, Finding, Severity
 from pchealth.powershell import PsResult
 from pchealth.servicenames import known_service
@@ -43,24 +48,8 @@ MERGE_AT = 2
 # A merged finding names this many services, then says how many more.
 MAX_LISTED = 8
 
-# Which property of each event holds the service name (0 is the first).
-# Most events start with the name; 7009 starts with the timeout in
-# milliseconds ("A timeout was reached (%1 milliseconds) while waiting
-# for the %2 service to connect"), so its name is the second property.
-NAME_POSITION = {
-    7000: 0,
-    7009: 1,
-    7023: 0,
-    7024: 0,
-    7031: 0,
-    7034: 0,
-}
-
-# A service that times out logs 7009 for the timeout and then 7000 for
-# the failed start. A 7009 and a 7000 for one service this close
-# together are one failed start.
-START_TIMEOUT_EVENT = 7009
-START_FAILED_EVENT = 7000
+# A 7009 and a 7000 for one service this close together are one failed
+# start (the event numbers are defined with the collector's command).
 START_PAIR_SECONDS = 60
 
 # Extra first steps for services whose name hints at what they drive.

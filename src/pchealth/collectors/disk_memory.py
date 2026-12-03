@@ -10,6 +10,11 @@ from pchealth.powershell import PsResult, Runner
 DISK_CAP = 64
 VOLUME_CAP = 64
 LOW_MEMORY_CAP = 200
+# The event the low-memory query asks for (Resource-Exhaustion-Detector).
+LOW_MEMORY_EVENT = 2004
+# The event-number lists in COMMAND, in the order they appear.
+# ``tests/test_command_numbers.py`` holds the literal command text to them.
+EVENT_QUERIES = ((LOW_MEMORY_EVENT,),)
 
 # Read-only. Built once, at import, from the constants above; nothing
 # read from Windows or typed by anyone is ever put into it.
