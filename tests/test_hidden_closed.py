@@ -26,6 +26,7 @@ from builders import stamp, volume
 
 from pchealth import devicemaker, programkind, scan, servicenames
 from pchealth.model import ShownReport
+from pchealth.rules import crashes, devices, disk_memory, services
 
 BACK = chr(92)
 CASES = 400
@@ -210,7 +211,14 @@ def disk_case(rng):
     return {"disk": hostile}, {"disk": mirror}
 
 
-MAKERS = (service_case, crash_case, device_case, disk_case)
+# One record maker per check, by the check's name. Every check in
+# ``scan.CHECKS`` needs one here, or the hiding proof does not cover it.
+MAKERS = {
+    crashes.NAME: crash_case,
+    services.NAME: service_case,
+    devices.NAME: device_case,
+    disk_memory.NAME: disk_case,
+}
 
 
 def hidden(records: dict) -> ShownReport:
@@ -230,7 +238,17 @@ def texts(report) -> list[str]:
 
 def cases(seed: int, count: int = CASES):
     rng = random.Random(seed)
-    return [MAKERS[index % 4](rng) for index in range(count)]
+    makers = [MAKERS[c.name] for c in scan.CHECKS if c.name in MAKERS]
+    return [makers[index % len(makers)](rng) for index in range(count)]
+
+
+def test_the_hiding_proof_covers_every_check():
+    missing = [c.name for c in scan.CHECKS if c.name not in MAKERS]
+    assert not missing, (
+        f"The check {missing[0]!r} in scan.CHECKS has no record maker in "
+        "tests/test_hidden_closed.py. Add a maker for it to MAKERS, so the "
+        "hiding proof covers it."
+    )
 
 
 def test_hostile_text_never_changes_the_hidden_report():

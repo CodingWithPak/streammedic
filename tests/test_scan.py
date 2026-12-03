@@ -1,5 +1,6 @@
 """scan.run with fake collectors: healthy, answer key, failures, cancel."""
 
+import dataclasses
 import threading
 import time
 
@@ -14,14 +15,23 @@ from test_powershell_cancel import (
     slow_children,
 )
 
-from pchealth import devicekind, scan
+from pchealth import scan
 from pchealth.model import Light, Status
 from pchealth.powershell import could_not_check
 from pchealth.rules import crashes, devices, disk_memory, services
 
+# The keyword each real check goes by in ``fake_checks``. A check this
+# table does not know goes by its own name, with no records.
+RECORD_KEY = {
+    crashes.NAME: "crashes",
+    services.NAME: "services",
+    devices.NAME: "devices",
+    disk_memory.NAME: "disk",
+}
+
 
 def fake_checks(**records):
-    """The four real checks, each with a fake collector."""
+    """Every check in ``scan.CHECKS``, each with a fake collector."""
 
     def pick(key):
         value = records.get(key, ok([]))
@@ -29,16 +39,11 @@ def fake_checks(**records):
             return value
         return lambda runner: value
 
-    return (
-        scan.Check(crashes.NAME, pick("crashes"), crashes.evaluate),
-        scan.Check(services.NAME, pick("services"), services.evaluate),
-        scan.Check(
-            devices.NAME,
-            pick("devices"),
-            devices.evaluate,
-            generalize=devicekind.generalize,
-        ),
-        scan.Check(disk_memory.NAME, pick("disk"), disk_memory.evaluate),
+    return tuple(
+        dataclasses.replace(
+            check, collect=pick(RECORD_KEY.get(check.name, check.name))
+        )
+        for check in scan.CHECKS
     )
 
 
@@ -49,13 +54,9 @@ def by_name(report):
 def test_all_healthy_is_green_with_four_checks_run():
     report = scan.run(fake_checks())
     assert report.light is Light.GREEN
-    assert report.checks_ran == 4 and report.checks_total == 4
-    assert [r.name for r in report.results] == [
-        crashes.NAME,
-        services.NAME,
-        devices.NAME,
-        disk_memory.NAME,
-    ]
+    total = len(scan.CHECKS)
+    assert report.checks_ran == total and report.checks_total == total
+    assert [r.name for r in report.results] == [c.name for c in scan.CHECKS]
     assert all(r.status is Status.OK for r in report.results)
 
 
