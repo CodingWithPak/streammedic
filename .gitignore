@@ -1,0 +1,19 @@
+# Virtual environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Scratch output: never committed
+scratch/
+*.log
+*.tmp
+.env
+
+# PyInstaller output and its generated files
+*.spec

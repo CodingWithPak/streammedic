@@ -1,0 +1,9 @@
+[
+  {"kind": "disk", "name": "Example SSD 1000", "health": "Healthy",
+   "operational": "OK"},
+  {"kind": "volume", "letter": "C", "size": 500000000000,
+   "free": 120000000000},
+  {"kind": "memory", "total_kb": 33554432, "free_kb": 8388608},
+  {"kind": "lowmemory", "time": "2026-11-05T21:00:00.0000000+00:00",
+   "id": 2004, "message": "Windows successfully diagnosed a low memory."}
+]

@@ -1,0 +1,8 @@
+[
+  {"class": "Bluetooth", "name": "Example Bluetooth Adapter",
+   "status": "Error", "problem": "CM_PROB_FAILED_START",
+   "code": 10, "bus": "USB"},
+  {"class": "Display", "name": "Example Display Adapter",
+   "status": "Degraded", "problem": "CM_PROB_NONE",
+   "code": 0, "bus": "PCI"}
+]
