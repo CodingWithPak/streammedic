@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from enum import Enum
 
+from pchealth.listmatch import ascii_lower, listed_spelling, lower_table
+
 
 class Kind(Enum):
     """What sort of program a file name belongs to."""
@@ -118,7 +120,7 @@ PYTHONS = (
 KNOWN_PROGRAMS = tuple(
     sorted({*WINDOWS_COMPONENTS, *TOOLS, *APPLICATIONS, *PYTHONS})
 )
-_BY_LOWER = {name.lower(): name for name in KNOWN_PROGRAMS}
+_BY_LOWER = lower_table(KNOWN_PROGRAMS)
 
 # python.exe, python3.exe, python3.12.exe, pythonw3.exe and so on.
 _PYTHON = re.compile(r"pythonw?\d*(\.\d+)*\.exe")
@@ -136,11 +138,7 @@ def known_program(file_name: object) -> str | None:
     Only a plain ASCII name can match, so no look-alike letter can stand
     in for a listed one. Nothing of ``file_name`` is returned.
     """
-    if not isinstance(file_name, str):
-        return None
-    if not file_name.isascii():
-        return None
-    return _BY_LOWER.get(file_name.lower())
+    return listed_spelling(file_name, _BY_LOWER)
 
 
 def in_system_folder(folder: str) -> bool:
@@ -159,12 +157,11 @@ def kind_of(file_name: str, in_system: bool | None = None) -> Kind:
     that is not known (None); from any other folder it is an ordinary
     application.
     """
-    name = file_name
     # Only a plain ASCII name can be of a listed kind: no look-alike
     # letter may fold onto a listed name.
-    if not name.isascii():
+    name = ascii_lower(file_name)
+    if name is None:
         return Kind.APPLICATION
-    name = name.lower()
     if name in WINDOWS_COMPONENTS:
         if in_system is None or in_system:
             return Kind.WINDOWS

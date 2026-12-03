@@ -12,6 +12,8 @@ on every PC.
 
 from __future__ import annotations
 
+from pchealth.listmatch import listed_spelling, lower_table
+
 WINDOWS_SERVICES = (
     "ActiveX Installer (AxInstSV)",
     "AllJoyn Router Service",
@@ -273,7 +275,7 @@ PRODUCT_SERVICES = (
 
 KNOWN_SERVICES = WINDOWS_SERVICES + PRODUCT_SERVICES
 
-_BY_LOWER = {name.lower(): name for name in KNOWN_SERVICES}
+_BY_LOWER = lower_table(KNOWN_SERVICES)
 
 
 def known_service(display_name: object) -> str | None:
@@ -282,8 +284,4 @@ def known_service(display_name: object) -> str | None:
     Only a plain ASCII text can match, so no look-alike letter can stand
     in for a listed one. Nothing of ``display_name`` is returned.
     """
-    if not isinstance(display_name, str):
-        return None
-    if not display_name.isascii():
-        return None
-    return _BY_LOWER.get(display_name.lower())
+    return listed_spelling(display_name, _BY_LOWER)
