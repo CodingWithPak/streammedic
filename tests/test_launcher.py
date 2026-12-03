@@ -331,9 +331,7 @@ WAITING_EXIT = {"built": BUILT_EXIT, "source": SOURCE_EXIT}
 
 
 @needs_venv
-@pytest.mark.parametrize(
-    "wait", [True, False], ids=["waiting", "not waiting"]
-)
+@pytest.mark.parametrize("wait", [True, False], ids=["waiting", "not waiting"])
 @pytest.mark.parametrize("route", list(ROUTES))
 def test_each_route_starts_its_program_with_the_right_exit_code(
     tmp_path, route, wait
