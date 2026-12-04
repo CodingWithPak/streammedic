@@ -304,8 +304,12 @@ def test_the_class_check_finds_a_module_listed_for_nothing():
 
 # --- a missing module is "could not check", at once ----------------------
 
+# Invented: a module name no Windows has.
+ABSENT = "StreamMedic.Invented.Module"
 
-def test_a_missing_module_is_could_not_check_with_its_reason(monkeypatch):
+
+def test_a_module_left_off_the_list_is_a_missing_command(monkeypatch):
+    # Every import succeeds; the command it needed is then not found.
     monkeypatch.setattr(services, "MODULES", (UTILITY,))
     result = services.collect()
     assert not result.ok and result.records == []
@@ -313,6 +317,23 @@ def test_a_missing_module_is_could_not_check_with_its_reason(monkeypatch):
         "PowerShell could not find a command this check needs"
     )
     assert result.reason == powershell.MISSING_COMMAND
+
+
+def test_a_listed_module_absent_from_the_pc_is_a_missing_module(monkeypatch):
+    # Review R3-5: the import itself fails, before any command runs.
+    assert not (powershell.powershell_home() / "Modules" / ABSENT).exists()
+    monkeypatch.setattr(services, "MODULES", services.MODULES + (ABSENT,))
+    result = services.collect()
+    assert not result.ok and result.records == []
+    assert result.reason == (
+        "PowerShell could not find a Windows module this check needs"
+    )
+    assert result.reason == powershell.MISSING_MODULE
+
+
+def test_the_two_missing_cases_have_different_reasons():
+    assert powershell.MISSING_MODULE != powershell.MISSING_COMMAND
+    assert powershell.MISSING_MODULE_EXIT != powershell.MISSING_COMMAND_EXIT
 
 
 # --- decoys --------------------------------------------------------------

@@ -74,23 +74,30 @@ PREFIX = (
 ACCESS_DENIED_EXIT = 5
 QUERY_FAILED_EXIT = 4
 MISSING_COMMAND_EXIT = 6
+MISSING_MODULE_EXIT = 7
 
-# Fixed error handler: access refused gives one code, a command that
-# PowerShell could not find another, any other error a third. Nothing
-# about the error is written out.
+# Fixed error handler: access refused gives one code, a module that is
+# not on the PC another, a command that PowerShell could not find a
+# third, any other error a fourth. Nothing about the error is written
+# out.
 HANDLER = (
     "$d=$_.CategoryInfo.Category -eq 'PermissionDenied';$c=$false;"
+    "$m=$_.FullyQualifiedErrorId -like 'Modules_ModuleNotFound,*';"
     "$e=$_.Exception;"
     "while($e){if($e -is [System.UnauthorizedAccessException]){$d=$true};"
     "if($e -is [System.Management.Automation.CommandNotFoundException])"
     "{$c=$true};$e=$e.InnerException};"
     f"if($d){{exit {ACCESS_DENIED_EXIT}}};"
+    f"if($m){{exit {MISSING_MODULE_EXIT}}};"
     f"if($c){{exit {MISSING_COMMAND_EXIT}}};exit {QUERY_FAILED_EXIT}"
 )
 
 ACCESS_DENIED = "Windows refused access to this information for a normal user"
 QUERY_FAILED = "Windows reported an error while reading this information"
 MISSING_COMMAND = "PowerShell could not find a command this check needs"
+# A module the command imports is not on this PC: the import failed
+# before any question was asked.
+MISSING_MODULE = "PowerShell could not find a Windows module this check needs"
 BAD_MODULE_NAME = "A module this check names is not a plain module name"
 # The reason a check gives when the scan was cancelled while it ran.
 CANCELLED = "The scan was cancelled"
@@ -356,6 +363,8 @@ def run_json(
         return could_not_check(QUERY_FAILED)
     if output.exit_code == MISSING_COMMAND_EXIT:
         return could_not_check(MISSING_COMMAND)
+    if output.exit_code == MISSING_MODULE_EXIT:
+        return could_not_check(MISSING_MODULE)
     if output.exit_code != 0:
         return could_not_check(
             f"PowerShell exited with code {output.exit_code}"

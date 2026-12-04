@@ -174,7 +174,10 @@ checks), `switch.py`, `verdictlight.py`, `workingmark.py` (the pencil loop) and
   command, and PowerShell does not first analyse every installed module (on a
   machine with many large modules that took over 20 seconds in each process
   and passed the 30-second limit). A command whose module is not on its list
-  fails with "command not found" and the check says it could not be done.
+  fails with "command not found" and the check says it could not be done;
+  a listed module that is not on the PC fails its import, and the check says
+  so with a reason of its own ("PowerShell could not find a Windows module
+  this check needs").
   `tests/test_module_lists.py` checks each list against the commands its
   script really uses. Windows' own Storage manifest builds the path of a file
   it loads from the `windir` setting, so the child's `windir` and
