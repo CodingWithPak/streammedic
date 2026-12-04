@@ -5,8 +5,14 @@ process, with the window replaced by a wait, sees the mutex exist, ends
 the program and sees the mutex gone. The child holds a name made up
 for that one test, not the real name, so the result does not depend on
 whether a real copy of the program (or another test run) is open on
-this PC. A last test holds the real name in a helper process and shows
-these tests still pass.
+this PC. No test asserts anything about the real name's state on this
+PC: a copy of the program a person has open holds it for as long as it
+likes.
+
+A last test holds the real name in a helper process and runs this file
+again. That inner run runs the last test too, so its own checks run
+while the outer helper, standing in for an open copy of the program,
+holds the real name for longer than the whole inner run.
 """
 
 import ctypes
@@ -24,7 +30,11 @@ from test_start_route import ROOT, clean_env
 
 SYNCHRONIZE = 0x00100000
 LIMIT = 30
+# How deep the run of this file inside itself is: unset at the top,
+# then 1, then 2. The run at depth 2 starts no further run.
 NESTED = "PCHEALTH_INNER_RUNNING_TEST"
+DEEPEST = 2
+NESTED_LIMIT = 120
 
 CHILD = """
 import sys
@@ -49,8 +59,12 @@ sys.exit(cli.start([]))
 """
 
 
-def mutex_exists(name: str = release_facts.MUTEX_NAME) -> bool:
-    """True when some process holds a mutex of this name."""
+def mutex_exists(name: str) -> bool:
+    """True when some process holds a mutex of this name.
+
+    The name has no default: a test that asks about the real name says
+    so, and only a test that can skip when a real copy holds it may.
+    """
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.OpenMutexW.argtypes = [
         wintypes.DWORD,
@@ -180,13 +194,21 @@ def test_the_running_program_holds_the_mutex_until_it_exits():
 
 
 def test_a_copy_holding_the_real_name_does_not_disturb_these_tests():
-    """Hold the real name in a helper and run the tests above again."""
-    if os.environ.get(NESTED):
-        pytest.skip("this is the inner run; it does not start another")
+    """Hold the real name in a helper and run this whole file again.
+
+    The inner run (depth 1) runs this test as well, with the outer
+    helper holding the real name from before it starts until after it
+    ends, as an open copy of the program would. Its own run of the
+    file (depth 2) skips this test, so the runs stop there.
+    """
+    depth = int(os.environ.get(NESTED, "0"))
+    if depth >= DEEPEST:
+        pytest.skip("the deepest run; it starts no further run")
     helper = hold_real_name_helper()
     try:
+        # The helper's own word that it holds the name; whether anything
+        # else also holds it is not this test's business.
         assert helper.stdout.readline().strip() == "held"
-        assert mutex_exists()
         done = subprocess.run(
             [
                 sys.executable,
@@ -198,16 +220,21 @@ def test_a_copy_holding_the_real_name_does_not_disturb_these_tests():
                 "tests/test_running.py",
             ],
             cwd=ROOT,
-            env={**clean_env(), NESTED: "1"},
+            env={**clean_env(), NESTED: str(depth + 1)},
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=NESTED_LIMIT * (DEEPEST - depth),
         )
         assert done.returncode == 0, done.stdout + done.stderr
         assert "passed" in done.stdout
-        assert mutex_exists()
     finally:
+        # The helper ends when its input closes; if it does not, it is
+        # killed, so a failure here leaves no process behind.
         helper.stdin.close()
-        helper.wait(timeout=10)
+        try:
+            helper.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            helper.kill()
+            helper.wait(timeout=10)
         helper.stdout.close()
-    assert not mutex_exists()
+    assert helper.returncode == 0

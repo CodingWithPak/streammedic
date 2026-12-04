@@ -250,7 +250,7 @@ def _real_window_env():
 def test_the_window_holds_the_mutex_and_closes_cleanly(built):
     """Close the window the way a person does (a close message), so the
     program's own close path runs; the mutex goes with the program."""
-    if mutex_exists():
+    if mutex_exists(release_facts.MUTEX_NAME):
         # The built program can only use the real name; a real copy (or
         # another run) holding it would make this check meaningless.
         pytest.skip("a copy of the program holds the running mutex")
@@ -265,7 +265,7 @@ def test_the_window_holds_the_mutex_and_closes_cleanly(built):
             time.sleep(0.5)
             windows = _windows_of(child.pid)
         assert windows, "the program showed no window"
-        assert mutex_exists()
+        assert mutex_exists(release_facts.MUTEX_NAME)
         for hwnd in windows:
             ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
         assert child.wait(timeout=20) == 0
@@ -273,4 +273,4 @@ def test_the_window_holds_the_mutex_and_closes_cleanly(built):
         if child.poll() is None:
             child.kill()
             child.wait(timeout=10)
-    assert not mutex_exists()
+    assert not mutex_exists(release_facts.MUTEX_NAME)
