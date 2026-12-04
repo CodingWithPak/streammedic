@@ -136,8 +136,28 @@ Do all four parts. If any part does not match, do not publish.
    python -m leakguard scan --tree "<the new folder>"
    ```
 
-   It must report nothing. This looks for your name, your home folder and other
-   personal details that must never be inside a published program.
+   This looks for your name, your home folder and other personal details that
+   must never be inside a published program. On the first release (0.1.0) it
+   reported 111 findings, none of them yours. Expect the same two kinds each
+   time, and check each before you accept it:
+
+   - **The uninstall log**, `unins000.dat` (and `unins000.exe` beside it). The
+     installer writes these on the PC it installs on; they are not inside the
+     installer. In the artifact they name the home folder of GitHub's own
+     build account, `runneradmin`. Accept these when that is the only account
+     named. Any other name there is a real finding.
+   - **Qt's own files** under `_internal\PySide6` (for example `Qt6Core.dll`,
+     `Qt6Gui.dll`, `Qt6Widgets.dll` and the plugins). They carry paths from the
+     machines Qt was built on, and Qt's built-in lists of place names and
+     languages can hold a word that is also on your personal list. Accept a
+     finding in one of these files only when the file is the unchanged
+     original: compare its SHA-256 with the same file in the PySide6 package
+     in the project's environment (`.venv\Lib\site-packages\PySide6`), installed
+     from the pinned requirements. The same digest means the project added
+     nothing to it. A different digest is a real finding.
+
+   A finding in any other file, above all in `StreamMedic.exe` or under
+   `_internal\streammedic`, is real: do not publish until it is understood.
 3. **Scan the setup file itself.** Download the installer from the draft
    release into a second new, empty folder (nothing else in it). Run the
    scanner over that folder:
