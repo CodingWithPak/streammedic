@@ -5,8 +5,8 @@ first. Each item says why it is open.
 
 ## State
 
-- The tool works: four checks, a window, a text mode, a built program
-  (`Build Program.bat`) and a Desktop shortcut.
+- The tool works: four checks, a window, a text mode and a built program
+  (`build_program.py`).
 - With "Hide personal details" on, every text is built from the tool's own sentences,
   fixed lists, and numbers and dates it formats. The choice is set in one place
   (`scan.build_report`) and kept on the report.

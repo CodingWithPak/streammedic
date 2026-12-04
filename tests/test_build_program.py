@@ -103,7 +103,7 @@ def test_every_path_in_the_command_is_inside_the_repository():
 
 def test_the_committed_build_files_hold_no_absolute_path():
     drive_path = re.compile(r"[a-z]:[\\/]", re.IGNORECASE)
-    names = ("build_program.py", "Build Program.bat", "packaging/entry.py")
+    names = ("build_program.py", "packaging/entry.py")
     for name in names:
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not drive_path.search(text), name

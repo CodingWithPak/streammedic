@@ -1,6 +1,6 @@
 """Build ``PC Health Check.exe`` with PyInstaller.
 
-Run it through ``Build Program.bat`` or with the project's own Python:
+Run it with the project's own Python:
 
     .venv\\Scripts\\python build_program.py
 
@@ -10,18 +10,12 @@ is flagged by antivirus tools less often. Every path is worked out from
 this file's own folder; nothing outside the repository is written except
 PyInstaller's own cache.
 
-A finished build also gets a stamp beside the program: a fingerprint of
-the source it was made from. ``build_program.py --check`` compares that
-stamp with the source as it is now, using the standard library only, so
-the launcher and the tests can tell a build that is out of date.
-
 The settings are plain data at the top so tests can check them without
 running a build.
 """
 
 from __future__ import annotations
 
-import hashlib
 import sys
 from pathlib import Path
 
@@ -45,108 +39,12 @@ COMPANY = ""
 FILE_DESCRIPTION = NAME
 PRODUCT_NAME = NAME
 VERSION_FILE_NAME = "version_info.txt"
-# The source a build is made from: the package and the entry file.
-PACKAGE = SOURCE / "pchealth"
-STAMP_NAME = "source-fingerprint.txt"
-# Caches and compiled files are made by running the code, not part of it.
-SKIPPED_FOLDER = "__pycache__"
-COMPILED_SUFFIXES = (".pyc", ".pyo")
-
-# Exit codes and lines of ``--check``.
-CHECK_CURRENT = 0
-CHECK_STALE = 1
-CHECK_NO_BUILD = 2
-# Kept apart from the check's codes, so a mistyped option is never read
-# as an answer.
-USAGE_ERROR = 3
-CURRENT_MESSAGE = "The built program matches the source."
-UNREADABLE_STAMP_MESSAGE = (
-    "The built program's record of its source cannot be read. "
-    'Run "Build Program.bat".'
-)
-UNREADABLE_SOURCE_MESSAGE = (
-    "The source cannot be read in full, so the built program is treated "
-    "as older than it."
-)
-STALE_MESSAGE = (
-    'The built program is older than the source. Run "Build Program.bat".'
-)
-NO_STAMP_MESSAGE = (
-    "The built program has no record of its source. "
-    'Run "Build Program.bat".'
-)
-NO_BUILD_MESSAGE = 'There is no built program. Run "Build Program.bat".'
+USAGE_ERROR = 2
 
 
 def built_program(root: Path = ROOT) -> Path:
     """Where the finished program is, built or not."""
     return root / DIST / NAME / EXE_NAME
-
-
-def stamp_path(root: Path = ROOT) -> Path:
-    """Where the build's source fingerprint is kept, beside the program."""
-    return built_program(root).parent / STAMP_NAME
-
-
-def source_files(root: Path = ROOT) -> list[Path]:
-    """The files a build is made from, relative to ``root``, sorted."""
-    package = root / PACKAGE
-    found = [
-        path.relative_to(root)
-        for path in package.rglob("*")
-        if path.is_file()
-        and SKIPPED_FOLDER not in path.relative_to(package).parts
-        and path.suffix not in COMPILED_SUFFIXES
-    ]
-    found.append(ENTRY)
-    return sorted(found, key=lambda path: path.as_posix())
-
-
-def source_fingerprint(root: Path = ROOT) -> str:
-    """One SHA-256, in hex, over every source file's path and bytes.
-
-    Bytes are read as they are on disk, line endings included. Each
-    path and each file's length go in before its bytes, so moving bytes
-    from one file to the next still changes the result.
-    """
-    digest = hashlib.sha256()
-    for relative in source_files(root):
-        content = (root / relative).read_bytes()
-        digest.update(relative.as_posix().encode("utf-8") + b"\0")
-        digest.update(str(len(content)).encode("ascii") + b"\0")
-        digest.update(content)
-    return digest.hexdigest()
-
-
-def check(root: Path = ROOT) -> int:
-    """Say in one line whether the build matches the source; return a code.
-
-    CHECK_CURRENT when the stamp equals the fingerprint, CHECK_STALE when
-    it differs, is missing or cannot be read, or when the source cannot be
-    read in full; CHECK_NO_BUILD when there is no program.
-    """
-    if not built_program(root).is_file():
-        print(NO_BUILD_MESSAGE)
-        return CHECK_NO_BUILD
-    stamp = stamp_path(root)
-    if not stamp.is_file():
-        print(NO_STAMP_MESSAGE)
-        return CHECK_STALE
-    try:
-        recorded = stamp.read_text(encoding="ascii").strip()
-    except (OSError, UnicodeDecodeError):
-        print(UNREADABLE_STAMP_MESSAGE)
-        return CHECK_STALE
-    try:
-        current = source_fingerprint(root)
-    except OSError:
-        print(UNREADABLE_SOURCE_MESSAGE)
-        return CHECK_STALE
-    if recorded != current:
-        print(STALE_MESSAGE)
-        return CHECK_STALE
-    print(CURRENT_MESSAGE)
-    return CHECK_CURRENT
 
 
 def version_text() -> str:
@@ -203,16 +101,9 @@ def arguments(root: Path = ROOT) -> list[str]:
 
 
 def build(root: Path = ROOT) -> int:
-    """Run the build; return 0 when the program exists afterwards.
-
-    The old stamp is removed first and a new one written only after a
-    build that produced the program, so a failed build has no stamp.
-    """
+    """Run the build; return 0 when the program exists afterwards."""
     from PyInstaller import __main__ as pyinstaller
 
-    stamp_path(root).unlink(missing_ok=True)
-    # Taken before the build, so the stamp names the source it read.
-    fingerprint = source_fingerprint(root)
     (root / WORK).mkdir(exist_ok=True)
     (root / WORK / VERSION_FILE_NAME).write_text(
         version_text(), encoding="utf-8"
@@ -222,17 +113,14 @@ def build(root: Path = ROOT) -> int:
     if not program.is_file():
         print(f"The build did not produce {EXE_NAME}.")
         return 1
-    stamp_path(root).write_text(fingerprint + "\n", encoding="ascii")
     print(f"Built: {DIST / NAME / EXE_NAME}")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    """Build, or with ``--check`` only check the existing build."""
-    if argv == ["--check"]:
-        return check()
+    """Build the program; the script takes no options."""
     if argv:
-        print("Usage: build_program.py [--check]")
+        print("Usage: build_program.py")
         return USAGE_ERROR
     return build()
 

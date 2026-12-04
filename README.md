@@ -58,8 +58,7 @@ adds a note that it may have missed some entries.
   used to find it, so a variable pointing at a link or a share is never
   followed. Paths found in event records (a UNC path, that is two back slashes,
   a server and a share, or any other) are used as text only and never looked
-  up. `Create Desktop Shortcut.bat` runs before Python and still starts
-  PowerShell through `%SystemRoot%`.
+  up.
 - It needs no administrator rights and never asks for a password.
 - It stores nothing: no settings file, no history, no saved report.
 - Nothing keeps running after the window closes. Closing the window, even during
@@ -89,18 +88,7 @@ flake8, black).
 
 ## Start
 
-Double-click `PC Health Check.bat` in the repository root. It starts the built
-program (see "Build the program") when it exists and was built from the current
-source, and otherwise the window with the project's own environment, so an
-out-of-date build is not started while the source can start. When the
-environment is missing or cannot run, it starts the built program, older or
-not: an older program is better than none. Either way no console window stays
-open. If there is no built program and the environment is not set up, it
-prints the two commands above and waits for a key.
-It runs Python in isolated mode (`-I`), so a file called `pchealth.py` in the
-folder it is started from is never run in its place.
-
-Or, from the repository root, in a terminal:
+From the repository root, in a terminal:
 
 ```
 .venv\Scripts\python -m pchealth
@@ -159,49 +147,17 @@ stored; nothing is written anywhere.
 Pinned to the taskbar, a tool that runs inside `pythonw.exe` shows the Python
 logo and the name "Python", because Windows takes both from the program file.
 So the tool can be built into its own program file. After the set-up above,
-double-click `Build Program.bat` (or run `.venv\Scripts\python build_program.py`
-from the repository root). It uses PyInstaller, which is in the `dev` extra,
+run `.venv\Scripts\python build_program.py` from the repository root. It uses PyInstaller, which is in the `dev` extra,
 and writes `dist\PC Health Check\PC Health Check.exe` as a windowed program
 (no console) in one folder, with the project's icon and the product name and
 file description "PC Health Check". The `build` and `dist` folders are ignored
 by Git. The program starts exactly as `python -I -m pchealth` does, with the
 same job object that ends every process the tool started when it exits.
 
-Run `PC Health Check.bat` or `Create Desktop Shortcut.bat` afterwards and both
-use the built program. The text mode stays with Python:
-`.venv\Scripts\python -m pchealth --text`.
-
-Each build writes `source-fingerprint.txt` beside the program: one SHA-256 over
-the files in `src\pchealth` and `packaging\entry.py`. A failed build leaves no
-stamp. `.venv\Scripts\python build_program.py --check` prints one line and
-exits 0 when the build matches the source, 1 when it is out of date or has no
-stamp, and 2 when there is no build; the launcher uses it, and a test fails
-with `Run "Build Program.bat".` while an out-of-date build is in `dist`. The
-desktop shortcut starts the built program directly, so rebuild after a change.
-
 A freshly built program is unsigned, so antivirus software or Windows
 SmartScreen can flag it. If that happens, the tool is still the one built from
 this repository's source; the build can be repeated at any time. A test that
 runs a real build is skipped unless `PCHEALTH_RUN_BUILD_TEST` is set.
-
-## Desktop shortcut
-
-Double-click `Create Desktop Shortcut.bat` once. It puts `PC Health Check.lnk`
-on your Desktop (it asks Windows where the Desktop is, so a Desktop moved by
-OneDrive works too). The shortcut shows the logo and starts the built program
-(`dist\PC Health Check\PC Health Check.exe`) when it exists. When the program
-has not been built, the script says so, says how to build it, and points the
-shortcut at the project's own windowless Python in isolated mode instead. The
-shortcut also carries the taskbar identifier the window sets, so a pinned
-shortcut keeps the logo. Running the script again replaces the shortcut
-instead of making a second one. If neither the built program nor the
-environment exists, it prints the two set-up commands and makes nothing.
-
-To remove the shortcut, delete `PC Health Check.lnk` from the Desktop. The
-script changes no setting and writes nothing else: if the Desktop folder does
-not exist, it makes no folder, writes nothing and ends with an error. It starts
-Windows PowerShell by its full path under the Windows folder, so a program of
-the same name in the current folder is never run.
 
 The logo is drawn by code: `python -m pchealth.assets` rebuilds the icon and
 its two previews in `src/pchealth/assets`.
@@ -302,8 +258,7 @@ each can be tested and replaced alone.
 
 ```mermaid
 flowchart TD
-    launcher["PC Health Check.bat"] --> cli["__main__.py"]
-    cli --> containment["containment.py"]
+    cli["__main__.py"] --> containment["containment.py"]
     cli --> children["children.py"]
     cli --> window["window/"]
     cli --> textview["textview.py"]

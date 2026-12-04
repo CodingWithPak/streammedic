@@ -11,7 +11,6 @@ then ends the program.
 from __future__ import annotations
 
 import ctypes
-import os
 import sys
 import threading
 from collections.abc import Callable
@@ -48,9 +47,6 @@ CLOSE_WAIT_SECONDS = 2.0
 # How long closing then waits for a child that is still being created;
 # every child already running is ended at once.
 CHILD_END_SECONDS = 10.0
-# Set to "1" by the tests only: the window closes, through its normal
-# close path, as soon as it is shown. Nothing else reads it.
-CLOSE_AFTER_SHOW_ENV = "PCHEALTH_CLOSE_AFTER_SHOW"
 # The logo, drawn by ``pchealth.assets.logo`` and shipped with the package.
 ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "pchealth.ico"
 # Windows groups taskbar buttons and picks their icon by this name. Without
@@ -349,11 +345,6 @@ def make_application(argv: list[str] | None = None) -> QApplication:
     return application
 
 
-def close_after_show_requested() -> bool:
-    """True when the tests asked for the window to close once shown."""
-    return os.environ.get(CLOSE_AFTER_SHOW_ENV) == "1"
-
-
 def run_window(scan_function: ScanFunction | None = None) -> int:
     """Open the window, start the first scan, and return the exit code."""
     set_app_id()
@@ -361,8 +352,6 @@ def run_window(scan_function: ScanFunction | None = None) -> int:
     window = MainWindow(scan_function)
     window.show()
     QTimer.singleShot(0, window.start_scan)
-    if close_after_show_requested():
-        QTimer.singleShot(0, window.close)
     code = application.exec()
     # However the event loop ended, no child outlives the program.
     window.worker.cancel_and_wait(CLOSE_WAIT_SECONDS)
