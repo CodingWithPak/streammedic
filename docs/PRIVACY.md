@@ -68,9 +68,8 @@ What hidden mode shows:
   (the services that ship with Windows, plus a short list of common products
   such as `Steam Client Service`). The whole display name must equal a list
   entry, case and outer spaces ignored; the list's spelling is shown. Any
-  other service is "a service", and several are counted: `In the last 30 days
-  these services failed: Windows Audio, 4 times; 2 other services, 8 times in
-  all.`
+  other service is "a service", and several are counted: `In the last 30 days,
+  Windows Audio crashed 4 times; 2 other services crashed 8 times in all.`
 - A program only by a file name from a fixed list of known programs
   (`svchost.exe`, `python.exe`, `ffmpeg.exe`, `chrome.exe` and so on);
   otherwise "a program". A folder is never shown. "Windows component" is

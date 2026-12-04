@@ -240,17 +240,20 @@ def test_one_bad_service_and_five_warning_services_make_two_findings():
     assert bad.severity is Severity.BAD
     assert "Windows Audio" in bad.title
     assert merged.severity is Severity.WARN
-    assert merged.title == "5 other services stopped a few times"
+    assert merged.title == "5 other services had trouble a few times"
     for name in ("Alpha", "Beta", "Gamma", "Delta", "Omega"):
-        assert f"{name} Service, " in merged.found
+        assert f"{name} Service crashed " in merged.found
 
 
 def test_the_merged_finding_gives_each_name_its_count():
     records = failures(3, "Alpha Service") + failures(5, "Beta Service")
     result = evaluate(ok(records))
     (merged,) = result.findings
-    assert merged.title == "2 services stopped a few times"
-    assert "Beta Service, 5 times; Alpha Service, 3 times" in merged.found
+    assert merged.title == "2 services had trouble a few times"
+    assert (
+        "Beta Service crashed 5 times; Alpha Service crashed 3 times"
+        in merged.found
+    )
     assert merged.found.index("Beta") < merged.found.index("Alpha")
 
 
@@ -280,10 +283,10 @@ def test_a_long_list_of_names_is_cut_short():
     (merged,) = evaluate(ok(records)).findings
     assert (
         merged.title
-        == f"{services.MAX_LISTED + 4} services stopped a few times"
+        == f"{services.MAX_LISTED + 4} services had trouble a few times"
     )
     assert "; and 4 more" in merged.found
-    assert merged.found.count(", 3 times") == services.MAX_LISTED
+    assert merged.found.count(" crashed 3 times") == services.MAX_LISTED
 
 
 def test_the_merged_finding_keeps_audio_advice_when_a_name_needs_it():

@@ -64,8 +64,8 @@ def test_w4_each_count_stays_with_its_own_service():
         + [service_failure("Print/Spool", 7)] * 3
     )
     text = hidden_text(services=ok(records))
-    assert "Windows Audio, 4 times" in text
-    assert "2 other services, 8 times in all" in text
+    assert "Windows Audio crashed 4 times" in text
+    assert "2 other services crashed 8 times in all" in text
     for secret in ("Backup", "PROFIL", "logs", "Spool"):
         assert secret not in text
 

@@ -39,7 +39,6 @@ from streammedic.servicenames import WINDOWS_SERVICES, known_service
 from streammedic.rules._common import (
     LOOK_BACK_DAYS,
     clean_text,
-    counted,
     in_all,
     listed,
     most_recently,
@@ -97,9 +96,12 @@ _MEANS_MANY = (
     "failing. Anything that relies on them can misbehave or "
     "stop working."
 )
+# The merged finding's words hold for every kind: a service that did not
+# start did not stop, and one that reported an error did not fail.
+_MERGED_TITLE_VERB = "had trouble a few times"
 _MEANS_MERGED = (
     "Windows runs these services in the background, and each "
-    "failed a few times. Anything that relies on them can "
+    "had trouble a few times. Anything that relies on them can "
     "misbehave now and then."
 )
 # Said when every incident is a reported error: Windows recorded the
@@ -392,41 +394,50 @@ def _safe_list(ordered: list[_Tally]) -> tuple[str, list[str]]:
     """The list of a merged finding with listed names only."""
     shown = [t for t in ordered if t.known][:MAX_LISTED]
     rest = [t for t in ordered if t not in shown]
-    entries = [counted(t.known, t.count) for t in shown]
+    entries = [_entry(t.known, t.kinds, many=False) for t in shown]
     if len(rest) > 1:
         other = "other " if entries else ""
-        total = in_all(sum(t.count for t in rest))
-        entries.append(f"{len(rest)} {other}services, {total}")
+        kinds = sum((t.kinds for t in rest), Counter())
+        entries.append(_entry(f"{len(rest)} {other}services", kinds, True))
     elif rest:
         one = "another service" if entries else "a service"
-        entries.append(f"{one}, {times(rest[0].count)}")
+        entries.append(_entry(one, rest[0].kinds, many=False))
     return listed(entries), [t.known for t in shown]
 
 
 def _full_list(ordered: list[_Tally]) -> tuple[str, list[str]]:
     """The list of a merged finding with the names Windows gives."""
-    text = listed([counted(t.name, t.count) for t in ordered[:MAX_LISTED]])
+    text = listed(
+        [_entry(t.name, t.kinds, many=False) for t in ordered[:MAX_LISTED]]
+    )
     if len(ordered) > MAX_LISTED:
         text += f"; and {len(ordered) - MAX_LISTED} more"
     return text, [t.name for t in ordered]
 
 
+def _entry(subject: str, kinds: Counter, many: bool) -> str:
+    """One entry of a merged list: who, and what Windows recorded."""
+    return f"{subject} {_what_happened(kinds, many)}"
+
+
 def _merged_finding(
     tallies: list[_Tally], others: bool, safe: bool
 ) -> Finding:
-    """The services that failed a few times, as one finding."""
+    """The services that each had trouble a few times, as one finding."""
     ordered = _by_count(tallies)
     text, names = (_safe_list if safe else _full_list)(ordered)
     latest = max(t.latest for t in tallies)
     word = "other services" if others else "services"
+    kinds = sum((t.kinds for t in tallies), Counter())
+    error_only = _present(kinds) == [Kind.REPORTED_ERROR]
     return Finding(
         severity=Severity.WARN,
-        title=f"{len(tallies)} {word} stopped a few times",
+        title=f"{len(tallies)} {word} {_MERGED_TITLE_VERB}",
         found=(
-            f"In the last {LOOK_BACK_DAYS} days these services failed: "
-            f"{text}{most_recently(latest)}."
+            f"In the last {LOOK_BACK_DAYS} days, {text}"
+            f"{most_recently(latest)}."
         ),
-        means=_MEANS_MERGED,
+        means=_MEANS_ERROR_MANY if error_only else _MEANS_MERGED,
         do=_steps(names, many=True, windows=all(t.windows for t in tallies)),
         latest=latest,
     )
