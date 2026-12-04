@@ -30,6 +30,8 @@ BODY_FACES = ["Segoe UI Variable Text", "Segoe UI", "Arial", "sans-serif"]
 
 # Sizes, in pixels.
 PAGE_MARGIN = 40
+PAGE_TOP = 36  # above the verdict
+PAGE_BOTTOM = 28  # under the last check, the only space below the content
 CONTENT_MAX_WIDTH = 760
 NAME_COLUMN = 150  # the check names down the left
 SLOT_WIDTH = NAME_COLUMN  # the light or the mark, above the check names

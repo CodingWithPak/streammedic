@@ -16,7 +16,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -88,6 +88,22 @@ class _Footer(QWidget):
         painter.end()
 
 
+class _ScrollPage(QWidget):
+    """The page inside the scroll area: as tall as its content, no taller.
+
+    Its wrapped labels report a minimum height measured at the narrowest
+    width the layout allows, where every line wraps the most. The scroll
+    area takes that as a floor whatever the real width is, so the page
+    was taller than its content and scrolled into blank space. Only the
+    minimum width is kept here; the scroll area then sizes the page by
+    its height at the width it really has.
+    """
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt's name
+        """The layout's minimum width, and no minimum height."""
+        return QSize(super().minimumSizeHint().width(), 0)
+
+
 class MainWindow(QMainWindow):
     """The one window of the program."""
 
@@ -122,7 +138,12 @@ class MainWindow(QMainWindow):
             theme.CONTENT_MAX_WIDTH + 2 * theme.PAGE_MARGIN
         )
         column = QVBoxLayout(content)
-        column.setContentsMargins(theme.PAGE_MARGIN, 36, theme.PAGE_MARGIN, 28)
+        column.setContentsMargins(
+            theme.PAGE_MARGIN,
+            theme.PAGE_TOP,
+            theme.PAGE_MARGIN,
+            theme.PAGE_BOTTOM,
+        )
         column.setSpacing(30)
         column.addLayout(self._build_top())
         self.checks = CheckList()
@@ -130,7 +151,7 @@ class MainWindow(QMainWindow):
         column.addWidget(self.checks)
         column.addStretch(1)
 
-        wrapper = QWidget()
+        wrapper = _ScrollPage()
         wrapper.setObjectName("content")
         row = QHBoxLayout(wrapper)
         row.setContentsMargins(0, 0, 0, 0)
