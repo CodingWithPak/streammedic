@@ -65,7 +65,10 @@ Do this once, before the first tag is pushed.
      built, and makes the draft release with the installer and its `.sha256`
      file attached. It downloads the installer from the artifact of the same
      attempt, by the name the first job reported. The draft's notes say which
-     commit and which run attempt the installer came from.
+     commit and which run attempt the installer came from. That is the attempt
+     of the first job, the one that built the files. If you chose Re-run
+     failed jobs, the second job may run as a later attempt, but the notes
+     still name the attempt of the build.
 
    If a job fails, its message says why. The usual reasons are a tag that does
    not match the version, a tag on a commit that is not on `main`, or a test
@@ -122,7 +125,9 @@ Do all four parts. If any part does not match, do not publish.
    check again just before you press Publish.
 2. **Scan the installed program folder on your PC.** On the run page, download
    the artifact named `program-folder-attempt-<N>`, where `<N>` is the run
-   attempt named in the draft's notes, and unpack it into a new, empty folder.
+   attempt named in the draft's notes (the attempt of the build, which can be
+   lower than the number shown for the run's latest attempt), and unpack it
+   into a new, empty folder.
    It is the folder the installer put on GitHub's machine, so it is what the
    installer puts on a PC. Run the leak scanner over that folder (from the
    scanner's own folder):

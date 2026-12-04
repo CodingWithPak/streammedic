@@ -27,6 +27,7 @@ jobs:
       contents: read
     outputs:
       commit: ${{ steps.built.outputs.commit }}
+      attempt: ${{ steps.names.outputs.attempt }}
       installer-artifact: ${{ steps.names.outputs.installer }}
       folder-artifact: ${{ steps.names.outputs.folder }}
     defaults:
@@ -145,13 +146,17 @@ jobs:
       # The names of the two artifacts, ending with the run attempt. A full
       # re-run is a new attempt, so it keeps new artifacts and never
       # replaces the ones an earlier attempt's draft was made from. The
-      # draft job downloads by these names, which this job reports.
+      # draft job downloads by these names, which this job reports, and
+      # reports the attempt too. After "Re-run failed jobs" the draft job
+      # runs as a later attempt than this job, so the draft must take the
+      # attempt from here and never from its own run.
       - name: Name the artifacts after the run attempt
         id: names
         env:
           ATTEMPT: ${{ github.run_attempt }}
         run: |
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @(
+            "attempt=$env:ATTEMPT",
             "installer=installer-attempt-$env:ATTEMPT",
             "folder=program-folder-attempt-$env:ATTEMPT"
           )
@@ -221,9 +226,14 @@ jobs:
       - name: Check that the build job named the installer artifact
         env:
           ARTIFACT: ${{ needs.build.outputs.installer-artifact }}
+          ATTEMPT: ${{ needs.build.outputs.attempt }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:ARTIFACT)) {
             Write-Output 'The build job did not report the name of the installer artifact, so nothing was created.'
+            exit 1
+          }
+          if ([string]::IsNullOrWhiteSpace($env:ATTEMPT)) {
+            Write-Output 'The build job did not report the run attempt it ran as, so nothing was created.'
             exit 1
           }
 
@@ -320,7 +330,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
           COMMIT: ${{ needs.build.outputs.commit }}
-          ATTEMPT: ${{ github.run_attempt }}
+          ATTEMPT: ${{ needs.build.outputs.attempt }}
         run: |
           $installer = (Get-ChildItem -LiteralPath installer -Filter '*.exe').FullName
           $checksum = (Get-ChildItem -LiteralPath installer -Filter '*.sha256').FullName

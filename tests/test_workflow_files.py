@@ -175,6 +175,8 @@ def test_the_build_job_reports_the_names_and_the_draft_job_downloads_by_them():
     assert build["outputs"]["folder-artifact"] == (
         "${{ steps.names.outputs.folder }}"
     )
+    assert build["outputs"]["attempt"] == "${{ steps.names.outputs.attempt }}"
+    assert '"attempt=$env:ATTEMPT"' in run_of(names_step(build))
     assert draft["needs"] == "build"
     downloads = [
         s for s in steps_in(draft) if "download-artifact" in s.get("uses", "")
@@ -186,19 +188,24 @@ def test_the_build_job_reports_the_names_and_the_draft_job_downloads_by_them():
     # An empty name would download every artifact of the run.
     guard = steps_in(draft)[0]
     assert guard["env"] == {
-        "ARTIFACT": "${{ needs.build.outputs.installer-artifact }}"
+        "ARTIFACT": "${{ needs.build.outputs.installer-artifact }}",
+        "ATTEMPT": "${{ needs.build.outputs.attempt }}",
     }
     assert "IsNullOrWhiteSpace($env:ARTIFACT)" in run_of(guard)
+    assert "IsNullOrWhiteSpace($env:ATTEMPT)" in run_of(guard)
     assert "exit 1" in run_of(guard)
     assert steps_in(draft).index(guard) < steps_in(draft).index(downloads[0])
 
 
-def test_the_draft_notes_name_the_commit_and_the_run_attempt():
+def test_the_draft_notes_name_the_commit_and_the_attempt_of_the_build():
+    # After "Re-run failed jobs" the draft job is a later attempt than the
+    # build whose files it uses, so its own github.run_attempt is wrong.
     _, draft = release_jobs()
+    assert "github.run_attempt" not in str(draft)
     found = [s for s in steps_in(draft) if "gh release create" in run_of(s)]
     assert len(found) == 1
     step = found[0]
-    assert step["env"]["ATTEMPT"] == "${{ github.run_attempt }}"
+    assert step["env"]["ATTEMPT"] == "${{ needs.build.outputs.attempt }}"
     assert step["env"]["COMMIT"] == "${{ needs.build.outputs.commit }}"
     script = run_of(step)
     assert "$env:COMMIT" in script.split("--notes")[0]
