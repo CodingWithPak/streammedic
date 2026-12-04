@@ -29,6 +29,7 @@ WINDOWS_COMPONENTS = frozenset(
         "applicationframehost.exe",
         "audiodg.exe",
         "backgroundtaskhost.exe",
+        "cleanmgr.exe",
         "conhost.exe",
         "csrss.exe",
         "ctfmon.exe",
@@ -169,3 +170,18 @@ def kind_of(file_name: str, in_system: bool | None = None) -> Kind:
     if name in TOOLS or _PYTHON.fullmatch(name):
         return Kind.TOOL
     return Kind.APPLICATION
+
+
+def kind_by_place(file_name: str, in_system: bool | None) -> Kind:
+    """The kind of a program, from its name and where it ran from.
+
+    A program that ran from the Windows folder or its system folders
+    (``in_system`` true, as the collector found by an exact comparison)
+    is part of Windows, whatever its name, unless its name is a tool's:
+    a tool there is still started by other programs. Otherwise the name
+    decides (``kind_of``).
+    """
+    kind = kind_of(file_name, in_system)
+    if in_system is True and kind is Kind.APPLICATION:
+        return Kind.WINDOWS
+    return kind

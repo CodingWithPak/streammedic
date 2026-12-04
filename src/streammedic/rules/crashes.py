@@ -29,7 +29,7 @@ from streammedic.model import CheckResult, Finding, Severity
 from streammedic.programkind import (
     Kind,
     in_system_folder,
-    kind_of,
+    kind_by_place,
     known_program,
 )
 from streammedic.powershell import PsResult
@@ -289,13 +289,16 @@ def _unknown_apps_finding(tallies: list[_AppTally]) -> Finding:
     )
 
 
-def _component_finding(tally: _AppTally, name: str) -> Finding:
+def _component_finding(tally: _AppTally, name: str | None) -> Finding:
+    """One part of Windows by ``name``, or without one when it is None."""
     parts, verb = _what_happened(tally)
+    title = f"The Windows component {name}" if name else "A part of Windows"
+    subject = name or "A part of Windows"
     return Finding(
         severity=Severity.WARN,
-        title=f"The Windows component {name} keeps {verb}",
+        title=f"{title} keeps {verb}",
         found=(
-            f"{name} {parts} in the last {LOOK_BACK_DAYS} days"
+            f"{subject} {parts} in the last {LOOK_BACK_DAYS} days"
             f"{most_recently(tally.latest)}."
         ),
         means=(
@@ -310,6 +313,33 @@ def _component_finding(tally: _AppTally, name: str) -> Finding:
             "Update the graphics driver from the maker's website.",
         ),
         latest=tally.latest,
+    )
+
+
+def _unknown_components_finding(tallies: list[_AppTally]) -> Finding:
+    """Several unlisted parts of Windows, without names."""
+    total = sum(t.total for t in tallies)
+    latest = max(t.latest for t in tallies)
+    return Finding(
+        severity=Severity.WARN,
+        title=f"{len(tallies)} parts of Windows keep crashing or freezing",
+        found=(
+            f"{len(tallies)} parts of Windows crashed or stopped responding "
+            f"{in_all(total)} in the last {LOOK_BACK_DAYS} days"
+            f"{most_recently(latest)}."
+        ),
+        means=(
+            "They are part of Windows, not programs you installed. A "
+            "missing Windows update, a faulty driver or a failing service "
+            "is the usual cause."
+        ),
+        do=(
+            "Install any waiting Windows updates, then restart the PC.",
+            "Look at the Services results in this report. A service that "
+            "keeps stopping can make these parts of Windows fail.",
+            "Update the graphics driver from the maker's website.",
+        ),
+        latest=latest,
     )
 
 
@@ -374,19 +404,17 @@ def _program_findings(tallies: list[_AppTally]) -> list[Finding]:
                 make(tally, tally.known), named=(make(tally, tally.name),)
             )
         )
-    if unknown:
-        if len(unknown) == 1:
-            safe = _app_finding(unknown[0], None)
-        else:
-            safe = _unknown_apps_finding(unknown)
-        named = tuple(
-            (
-                _component_finding(t, t.name)
-                if t.kind is Kind.WINDOWS
-                else _app_finding(t, t.name)
-            )
-            for t in unknown
-        )
+    # Unlisted parts of Windows and unlisted programs are one nameless
+    # finding each; the named findings are kept for hiding off.
+    for windows, one, many in (
+        (True, _component_finding, _unknown_components_finding),
+        (False, _app_finding, _unknown_apps_finding),
+    ):
+        group = [t for t in unknown if (t.kind is Kind.WINDOWS) is windows]
+        if not group:
+            continue
+        safe = one(group[0], None) if len(group) == 1 else many(group)
+        named = tuple(one(t, t.name) for t in group)
         findings.append(dataclasses.replace(safe, named=named))
     return findings
 
@@ -432,9 +460,10 @@ def _add_app_record(
         return
     cut = too_long_length(length)
     # A cut name is unlisted and of no listed kind.
-    kind = (
-        Kind.APPLICATION if cut else kind_of(raw, _in_system(record, folder))
-    )
+    in_system = _in_system(record, folder)
+    # A cut name is of no listed kind; it is still part of Windows when it
+    # ran from Windows' own folders.
+    kind = kind_by_place("" if cut else raw, in_system)
     known = None if cut else known_program(raw)
     # Keyed by the digest the collector made of the whole, exact name, and
     # by where it ran from (a component name in another folder is another
