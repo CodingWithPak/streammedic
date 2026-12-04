@@ -98,6 +98,9 @@ point:
 - **The promise about hiding** is kept at the program's two entry points, the window and
   text mode (stated in [docs/PRIVACY.md](docs/PRIVACY.md)). Code that rebuilds a report from findings already
   converted with names can still print them.
+- **Free space has two forms**: "3% free (about 30 GB)" with hiding on and "3.0% free
+  (30 GB of 1000 GB)" with it off. The coarse form is the exact one rounded half up, so
+  the two never disagree (rule in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
 
 ## Declined
 
@@ -106,8 +109,6 @@ point:
 ## Small things seen and left
 
 - Step numbers sit slightly above their step text.
-- Free space reads "3% free (about 30 GB)" with hiding on and "3.0% free (30 GB of 1000
-  GB)" with it off.
 - With names shown, a lower-case program name can start a sentence ("garage-racer.exe
   crashed ...").
 

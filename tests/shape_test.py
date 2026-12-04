@@ -39,6 +39,7 @@ CORE = (
     "pchealth.devicekind",
     "pchealth.devicemaker",
     "pchealth.devicetext",
+    "pchealth.figures",
     "pchealth.listing",
     "pchealth.listmatch",
     "pchealth.lookback",

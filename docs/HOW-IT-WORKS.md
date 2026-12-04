@@ -43,6 +43,14 @@ events and application events are read separately, so a busy Application log
 cannot push a blue screen out of view. When a query reaches its limit, the check
 adds a note that it may have missed some entries.
 
+How figures are rounded. A warning or a problem is decided on the exact whole
+numbers Windows gives (bytes, kilobytes), never on a shown figure. Each shown
+figure is then worked out once, with whole numbers only, to the nearest tenth
+of its unit, and a tie rounds up (2.45 gives 2.5). With "Hide personal details"
+off, free space shows that tenth (`2.5% free`, `18.5 GB`); with it on, and for
+memory in use, the tenth is rounded to a whole number the same way (`3% free`,
+`about 19 GB`), so the two forms never disagree.
+
 ## Recent results and "Show all results"
 
 By default the tool shows what happened in the last 7 days before the scan,
@@ -101,6 +109,7 @@ flowchart TD
     devicetext --> devicemaker
     rules --> programkind["programkind.py"]
     rules --> servicenames["servicenames.py"]
+    rules --> figures["figures.py"]
     rules --> lookback
     rules --> verdict
     rules --> model["model.py"]
@@ -127,6 +136,7 @@ checks), `switch.py`, `verdictlight.py`, `workingmark.py` (the pencil loop) and
   `programkind.py` tells the crashes rule what sort of program crashed and
   holds the fixed list of program names that may be shown; `servicenames.py`
   holds the fixed list of service display names that may be shown.
+  `figures.py` is the one place a figure is rounded for display.
 - `devicekind.py` gives a device's kind from fixed class and bus tables and,
   with the switch on, replaces each device record with one that holds only
   table values. `devicemaker.py` matches the `Manufacturer` field against

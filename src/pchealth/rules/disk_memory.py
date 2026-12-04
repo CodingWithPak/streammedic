@@ -16,6 +16,7 @@ from datetime import datetime
 from pchealth import devicetext
 from pchealth.devicekind import Kind
 from pchealth.devicemaker import maker_of
+from pchealth.figures import gigabytes, percent_of
 from pchealth.model import CheckResult, Finding, Note, Severity, ToolNote
 from pchealth.numberwords import count_words
 from pchealth.powershell import PsResult
@@ -55,7 +56,6 @@ NOTHING_WRONG = "Nothing wrong was found."
 NO_DISKS_NOTE = ToolNote(Note.NO_DISKS)
 NO_VOLUMES_NOTE = ToolNote(Note.NO_VOLUMES)
 NO_MEMORY_NOTE = ToolNote(Note.NO_MEMORY)
-_GIB = 1024**3
 DISK = Kind("disk", "disks")
 # Health words Windows gives, and the words shown for them when hidden.
 _HEALTH_WORDS = {"warning": "warning", "unhealthy": "unhealthy"}
@@ -71,11 +71,6 @@ _DISK_STEPS = (
     "Take the PC to a repair shop to test the drive, and plan "
     "to replace it.",
 )
-
-
-def _gb(size: int) -> str:
-    value = round(size / _GIB, 1)
-    return f"{value:g} GB"
 
 
 def _disk_finding(name: str | None, health: str) -> Finding:
@@ -149,7 +144,6 @@ _VOLUME_MEANS = (
 
 def _volume_finding(letter: str, size: int, free: int) -> Finding:
     """A drive with its exact figures (hiding off)."""
-    percent = free * 100 / size
     bad = free * 100 < size * FREE_BAD_PERCENT
     return Finding(
         severity=Severity.BAD if bad else Severity.WARN,
@@ -159,8 +153,9 @@ def _volume_finding(letter: str, size: int, free: int) -> Finding:
             else (f"Drive {letter}: is running low on space")
         ),
         found=(
-            f"Drive {letter}: has {percent:.1f}% free "
-            f"({_gb(free)} of {_gb(size)})."
+            f"Drive {letter}: has {percent_of(free, size).one_decimal()}% "
+            f"free ({gigabytes(free).trimmed()} GB of "
+            f"{gigabytes(size).trimmed()} GB)."
         ),
         means=_VOLUME_MEANS,
         do=_volume_steps(bad),
@@ -179,8 +174,8 @@ def _safe_volume_finding(letter: str | None, size: int, free: int) -> Finding:
             else f"{drive} is running low on space"
         ),
         found=(
-            f"{drive} has {round(free * 100 / size)}% free "
-            f"(about {round(free / _GIB)} GB)."
+            f"{drive} has {percent_of(free, size).whole()}% free "
+            f"(about {gigabytes(free).whole()} GB)."
         ),
         means=_VOLUME_MEANS,
         do=_volume_steps(bad),
@@ -188,11 +183,11 @@ def _safe_volume_finding(letter: str | None, size: int, free: int) -> Finding:
 
 
 def _memory_finding(total_kb: int, free_kb: int) -> Finding:
-    used = (total_kb - free_kb) * 100 / total_kb
+    used = percent_of(total_kb - free_kb, total_kb).whole()
     return Finding(
         severity=Severity.WARN,
         title="Memory is nearly full",
-        found=f"{used:.0f}% of the PC's memory was in use during the scan.",
+        found=f"{used}% of the PC's memory was in use during the scan.",
         means=(
             "When memory runs out, the PC slows down and programs can "
             "freeze or close."
