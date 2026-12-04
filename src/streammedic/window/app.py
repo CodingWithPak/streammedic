@@ -48,7 +48,9 @@ CLOSE_WAIT_SECONDS = 2.0
 # every child already running is ended at once.
 CHILD_END_SECONDS = 10.0
 # The logo, drawn by ``streammedic.assets.logo`` and shipped with the package.
-ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "streammedic.ico"
+ICON_PATH = (
+    Path(__file__).resolve().parent.parent / "assets" / "streammedic.ico"
+)
 
 
 def _windows_set_app_id(name: str) -> int:

@@ -129,7 +129,9 @@ def read_check_names(root=ROOT):
 
 
 def read_facts(root=ROOT):
-    names = runpy.run_path(str(Path(root) / "src/streammedic/release_facts.py"))
+    names = runpy.run_path(
+        str(Path(root) / "src/streammedic/release_facts.py")
+    )
     return Facts(
         display_name=names["DISPLAY_NAME"],
         installer_id=names["INSTALLER_ID"],

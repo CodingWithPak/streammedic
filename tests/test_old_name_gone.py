@@ -11,8 +11,13 @@ from test_release_facts import ROOT, repository_files, text_of
 _P = "p" + "c"
 _H = "heal" + "th"
 _C = "che" + "ck"
+# The second earlier name ends in the last word of the owner's handle, so
+# it is matched only when no letter comes before it: the handle itself
+# stays allowed.
+_K = "pa" + "k"
 OLD_SPELLINGS = re.compile(
-    rf"{_P}[ _-]?{_H}[ _-]?{_C}|{_P}{_H}", re.IGNORECASE
+    rf"{_P}[ _-]?{_H}[ _-]?{_C}|{_P}{_H}" rf"|(?<![A-Za-z]){_K}[ _-]?{_C}",
+    re.IGNORECASE,
 )
 # Files that may name the old form, each with its reason.
 MAY_NAME_IT = {

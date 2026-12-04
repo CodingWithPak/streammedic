@@ -17,7 +17,11 @@ from tools import make_readme_screenshot as picture
 SCRIPT = Path(picture.__file__)
 # Words whose use would mean the script asks Windows for anything.
 SCANNING_NAMES = {"collect_all", "scan_pc", "run", "collectors"}
-SCANNING_MODULES = {"subprocess", "streammedic.collectors", "streammedic.children"}
+SCANNING_MODULES = {
+    "subprocess",
+    "streammedic.collectors",
+    "streammedic.children",
+}
 
 
 def _this_pc() -> list[str]:

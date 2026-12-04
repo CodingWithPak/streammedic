@@ -6,7 +6,7 @@ why it is open.
 ## State
 
 - The first release is built and checked, and is not published. It is a Windows installer
-  (`PakCheck-Setup-<version>.exe`, about 22 MB; about 70 MB installed) for Windows 11,
+  (`StreamMedic-Setup-<version>.exe`, about 22 MB; about 70 MB installed) for Windows 11,
   64-bit. It installs for the current user, needs no administrator rights, and is not
   signed.
 - The tool has four checks, a window, a text mode, a program folder (`build_program.py`)
@@ -29,7 +29,7 @@ why it is open.
 
 ## Before the first public release
 
-- **Push the repository** to `github.com/CodingWithPak/pakcheck`. The links to its
+- **Push the repository** to `github.com/CodingWithPak/streammedic`. The links to its
   Releases page, and the clone command in the README, cannot be tested until it exists.
 - **The workflows have not run on GitHub.** `.github/workflows` holds the checks and the
   release workflow; both were written and tested as files only.
@@ -159,12 +159,16 @@ Later:
 
 ## Improvements
 
+- **An OBS check.** The owner's stated next feature (2026-12-03). Read OBS's own log
+  files for dropped frames and encoder overload; show the check only when OBS is
+  installed. It must come with a record maker in the hiding proof, which
+  `tests/test_hidden_closed.py` enforces for any new check.
 - **Wider lists.** With hiding on, a service or program that is not in the fixed lists
   (237 services, 75 programs) is shown as "a service" or "a program". Add entries as real
   use shows gaps. Entries must be names that ship with Windows or with widely used
   products, never a name from one person's PC.
 - **Advice.** The steps are fixed text chosen by the kind of finding. More specific cases
-  can be added in `src/pakcheck/rules`, each with tests.
+  can be added in `src/streammedic/rules`, each with tests.
 - **Thresholds and the 30-day window** are starting choices. Tune them after real use.
 - **Dark theme.** The window is light only.
 - **Copy or save the report.** Not present by design in the first version; if added, the

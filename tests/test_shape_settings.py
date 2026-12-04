@@ -21,7 +21,9 @@ WINDOW = SOURCE / "streammedic" / "window"
 # written as ``package.__init__``; any other name covers its submodules.
 NEITHER = {
     "streammedic.__init__": "The package file: its docstring only.",
-    "streammedic.window.__init__": "The window package file: its docstring only.",
+    "streammedic.window.__init__": (
+        "The window package file: its docstring only."
+    ),
     "streammedic.window.theme": (
         "Colours, sizes, face names and the Qt style sheet; no words a "
         "user reads (held by the theme test below)."

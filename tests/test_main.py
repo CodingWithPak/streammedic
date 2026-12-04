@@ -85,7 +85,8 @@ def test_text_mode_does_not_load_the_window_toolkit():
             sys.executable,
             "-I",
             "-c",
-            "import sys, streammedic.__main__;" "print('PySide6' in sys.modules)",
+            "import sys, streammedic.__main__;"
+            "print('PySide6' in sys.modules)",
         ],
         capture_output=True,
         text=True,
