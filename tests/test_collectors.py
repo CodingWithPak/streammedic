@@ -170,7 +170,11 @@ def test_services_command_returns_the_first_two_properties_capped():
 @pytest.mark.parametrize("module", [crashes, services])
 def test_every_cut_inside_a_command_is_the_one_text_limit(module):
     # The copy inside each fixed command string is built from the owner.
-    cuts = re.findall(r"\[Math\]::Min\(([^,]+),", module.COMMAND)
+    # PowerShell ignores case in type and method names, so the search
+    # does too: a cut spelled [math]::min( is still found.
+    cuts = re.findall(
+        r"\[Math\]::Min\(\s*([^,]+?)\s*,", module.COMMAND, re.IGNORECASE
+    )
     assert cuts == [str(MAX_TEXT_CHARS)]
 
 

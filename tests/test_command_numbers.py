@@ -21,7 +21,12 @@ import pytest
 from pchealth import collectors, rules
 from pchealth.collectors import crashes, services
 
-ID_LIST = re.compile(r"\bId=([0-9][0-9,]*)")
+# An ``Id`` key with a list of event numbers, as in a filter hash table.
+# PowerShell ignores case in the key and allows white space around the
+# equals sign and the commas, so this does too: a filter is found however
+# it is spaced or cased. (``Id=[int]$_.Id`` in an output object is not a
+# filter and is not matched.)
+ID_KEY = re.compile(r"\bId\s*=\s*([0-9][0-9,\s]*)", re.IGNORECASE)
 
 
 def collector_modules():
@@ -35,12 +40,42 @@ def numbers_in(command):
     """Every event-number list in ``command``, in order of appearance."""
     return tuple(
         tuple(int(n) for n in found.split(","))
-        for found in ID_LIST.findall(command)
+        for found in ID_KEY.findall(command)
     )
 
 
 def filtering_modules():
-    return [m for m in collector_modules() if ID_LIST.search(m.COMMAND)]
+    return [m for m in collector_modules() if ID_KEY.search(m.COMMAND)]
+
+
+@pytest.mark.parametrize(
+    "spelling,numbers",
+    [
+        ("Id=2004", ((2004,),)),
+        ("Id = 2004", ((2004,),)),
+        ("Id =2004", ((2004,),)),
+        ("id=41, 1001,6008", ((41, 1001, 6008),)),
+        ("ID = 7000 ,7009", ((7000, 7009),)),
+    ],
+)
+def test_a_filter_is_found_however_it_is_spaced_or_cased(spelling, numbers):
+    # PowerShell reads all of these as the same hash table key and value.
+    command = "Read-Log @{LogName='System';" + spelling + ";StartTime=$s} 5"
+    assert numbers_in(command) == numbers
+
+
+def test_a_command_spelled_with_spaces_is_still_compared():
+    # A scratch copy of a real command with the filter written
+    # ``Id = 2004``: it is still found, and a wrong number still fails.
+    from pchealth.collectors import disk_memory
+
+    spaced = disk_memory.COMMAND.replace("Id=2004", "Id = 2004")
+    assert spaced != disk_memory.COMMAND
+    assert ID_KEY.search(spaced)
+    assert numbers_in(spaced) == tuple(disk_memory.EVENT_QUERIES)
+    assert numbers_in(spaced.replace("2004", "2005")) != tuple(
+        disk_memory.EVENT_QUERIES
+    )
 
 
 def test_the_walk_finds_every_collector_that_filters_by_event_number():
