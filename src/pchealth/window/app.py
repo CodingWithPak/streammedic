@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from pchealth import children, scan, verdict
 from pchealth.model import require_raw_report
+from pchealth.release_facts import DISPLAY_NAME, TASKBAR_ID
 from pchealth.window import theme
 from pchealth.window.findings import CheckList, plain_label
 from pchealth.window.switch import Switch
@@ -38,7 +39,6 @@ from pchealth.window.verdictlight import VerdictLight
 from pchealth.window.worker import ScanFunction, ScanWorker
 from pchealth.window.workingmark import WorkingMark
 
-TITLE = "PC Health Check"
 SWITCH_TEXT = "Hide personal details"
 SHOW_ALL_TEXT = "Show all results"
 AGAIN_TEXT = "Scan again"
@@ -49,9 +49,6 @@ CLOSE_WAIT_SECONDS = 2.0
 CHILD_END_SECONDS = 10.0
 # The logo, drawn by ``pchealth.assets.logo`` and shipped with the package.
 ICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "pchealth.ico"
-# Windows groups taskbar buttons and picks their icon by this name. Without
-# one it uses the interpreter's own identity and icon.
-APP_ID = "PCHealthCheck.Window"
 
 
 def _windows_set_app_id(name: str) -> int:
@@ -62,13 +59,14 @@ def _windows_set_app_id(name: str) -> int:
 def set_app_id(setter: Callable[[str], int] | None = None) -> bool:
     """Give the process its own taskbar identity; never raises.
 
+    Without one, Windows uses the interpreter's own identity and icon.
     The identity only decides which icon the taskbar shows. If the call
     fails or is refused, the tool starts anyway and says so by returning
     False.
     """
     try:
         call = setter or _windows_set_app_id
-        result = call(APP_ID)
+        result = call(TASKBAR_ID)
     except Exception:  # noqa: BLE001 - a missing icon must not stop the tool
         return False
     return result in (None, 0)
@@ -103,7 +101,7 @@ class MainWindow(QMainWindow):
         self.worker = ScanWorker(scan_function or scan_this_pc, self)
         self.worker.finished.connect(self._on_finished)
         self._build()
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle(DISPLAY_NAME)
         self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.resize(*theme.WINDOW_SIZE)
         self.setMinimumSize(*theme.WINDOW_MIN)
@@ -334,8 +332,10 @@ def _light_palette() -> QPalette:
 
 def make_application(argv: list[str] | None = None) -> QApplication:
     """Create the application with the light paper look."""
-    application = QApplication.instance() or QApplication(argv or [TITLE])
-    application.setApplicationName(TITLE)
+    application = QApplication.instance() or QApplication(
+        argv or [DISPLAY_NAME]
+    )
+    application.setApplicationName(DISPLAY_NAME)
     application.setWindowIcon(QIcon(str(ICON_PATH)))
     application.setStyle("Fusion")
     application.styleHints().setColorScheme(Qt.ColorScheme.Light)

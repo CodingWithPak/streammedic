@@ -8,7 +8,7 @@ import threading
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from pchealth import children, containment, scan, textview
+from pchealth import children, containment, running, scan, textview
 from pchealth.messages import SCAN_CANCELLED, USAGE
 
 
@@ -69,9 +69,11 @@ def start(argv: Sequence[str] | None = None) -> int:
     First the program ties every child process to its own life (see
     ``containment``), so no PowerShell process can outlive it. If that
     cannot be set up, the program runs anyway and the waits in
-    ``children`` remain the guard.
+    ``children`` remain the guard. Then it marks itself as running for
+    the installer (see ``running``).
     """
     containment.tie_children_to_this_process()
+    running.mark_running()
     return main(argv)
 
 

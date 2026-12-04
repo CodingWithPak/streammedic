@@ -16,7 +16,7 @@ import textwrap
 import pytest
 
 from pchealth import __main__ as entry
-from pchealth import containment
+from pchealth import containment, running
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows only")
 
@@ -195,5 +195,7 @@ def test_start_ties_children_then_runs(monkeypatch, argv, tied):
     monkeypatch.setattr(
         entry, "main", lambda argv=None: calls.append(("main", argv)) or 0
     )
+    # The test process must not hold the program's running mutex.
+    monkeypatch.setattr(running, "mark_running", lambda: True)
     assert entry.start(argv) == 0
     assert calls == ["tie", ("main", argv)]

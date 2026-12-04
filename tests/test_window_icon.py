@@ -1,5 +1,6 @@
 """The window carries the logo, and the taskbar identity cannot block it."""
 
+from pchealth import release_facts
 from pchealth.window import app
 
 from windowhelpers import pump
@@ -26,7 +27,7 @@ def test_the_icon_file_is_found_next_to_the_package():
 def test_the_app_id_is_set_through_the_given_call():
     seen = []
     assert app.set_app_id(seen.append) is True
-    assert seen == [app.APP_ID]
+    assert seen == [release_facts.TASKBAR_ID]
 
 
 def test_a_failing_app_id_call_does_not_stop_the_start():
