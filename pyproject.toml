@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pchealth"
+name = "pakcheck"
 version = "0.1.0"
-description = "Read-only Windows PC health check in plain English."
+description = "Read-only Windows health check in plain English."
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
@@ -23,7 +23,7 @@ build = ["pyinstaller"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-pchealth = ["assets/*.ico"]
+pakcheck = ["assets/*.ico"]
 
 [tool.black]
 line-length = 79

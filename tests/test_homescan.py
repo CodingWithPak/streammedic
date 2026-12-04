@@ -22,13 +22,13 @@ OTHER_DRIVE_HOME = "D:" + BACK + "Profiles" + BACK + USER
 def staged(tmp_path):
     """A small clean folder shaped like a build: loose files, a packed
     library and a program file with a packed Python archive."""
-    folder = tmp_path / "PC Health Check"
+    folder = tmp_path / "PakCheck"
     support = folder / "_internal"
     support.mkdir(parents=True)
     (support / "python313.dll").write_bytes(b"MZ\0clean binary\0")
     with zipfile.ZipFile(support / "base_library.zip", "w") as library:
         library.writestr("os.py", "SEP = '/'\n")
-    make_program_file(folder / "PC Health Check.exe", {"app": "X = 1\n"})
+    make_program_file(folder / "PakCheck.exe", {"app": "X = 1\n"})
     return folder
 
 
@@ -77,10 +77,10 @@ def test_a_member_of_the_packed_library_is_named(staged):
 
 
 def test_a_module_in_the_packed_python_archive_is_named(staged):
-    program = staged / "PC Health Check.exe"
+    program = staged / "PakCheck.exe"
     make_program_file(program, {"app": "X = 1\n", "planted": f"P = {HOME!r}"})
     assert scan(staged) == [
-        homescan.Finding("PC Health Check.exe", "PYZ.pyz/planted")
+        homescan.Finding("PakCheck.exe", "PYZ.pyz/planted")
     ]
 
 

@@ -205,7 +205,7 @@ def test_the_draft_notes_name_the_commit_and_the_run_attempt():
     assert "run attempt $env:ATTEMPT" in script
 
 
-GUARD = "PCHEALTH_INSTALL_SMOKE_ON_RUNNER"
+GUARD = "PAKCHECK_INSTALL_SMOKE_ON_RUNNER"
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
@@ -382,10 +382,10 @@ class TestCi:
                 if name in run_of(step):
                     by_file[name] = step
         assert by_file["test_real_build"]["env"] == {
-            "PCHEALTH_RUN_BUILD_TEST": "1"
+            "PAKCHECK_RUN_BUILD_TEST": "1"
         }
         assert by_file["test_real_installer"]["env"] == {
-            "PCHEALTH_RUN_INSTALLER_TEST": "1"
+            "PAKCHECK_RUN_INSTALLER_TEST": "1"
         }
 
     def test_the_build_job_hands_only_the_installer_files_on(self):

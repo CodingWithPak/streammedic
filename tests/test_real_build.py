@@ -1,6 +1,6 @@
 """One real build, checked from the outside. Opt-in: it takes minutes.
 
-Set ``PCHEALTH_RUN_BUILD_TEST=1`` to run it. The build goes into a
+Set ``PAKCHECK_RUN_BUILD_TEST=1`` to run it. The build goes into a
 temporary folder. The test then reads the program file's version
 resource through Windows, runs the program in text mode, opens its
 window once, and scans a copy of its archive with a planted marker.
@@ -27,8 +27,8 @@ from test_running import mutex_exists
 from test_start_route import ROOT, clean_env
 
 pytestmark = pytest.mark.skipif(
-    not os.environ.get("PCHEALTH_RUN_BUILD_TEST"),
-    reason="a real build is slow; set PCHEALTH_RUN_BUILD_TEST to run it",
+    not os.environ.get("PAKCHECK_RUN_BUILD_TEST"),
+    reason="a real build is slow; set PAKCHECK_RUN_BUILD_TEST to run it",
 )
 
 NAME = release_facts.DISPLAY_NAME

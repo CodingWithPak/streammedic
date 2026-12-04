@@ -1,1 +1,1 @@
-"""PC Health Check: a read-only Windows health tool."""
+"""PakCheck: a read-only Windows health tool."""

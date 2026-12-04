@@ -1,7 +1,7 @@
 """The build script: its settings and its failures, without a build.
 
 A real build takes a while, so the one test that runs it is skipped
-unless ``PCHEALTH_RUN_BUILD_TEST`` is set (see ``test_real_build.py``).
+unless ``PAKCHECK_RUN_BUILD_TEST`` is set (see ``test_real_build.py``).
 """
 
 import re
@@ -15,7 +15,7 @@ import build_program as bp
 from buildtools import facts
 from test_start_route import ROOT
 
-NAME = "PC Health Check"
+NAME = "PakCheck"
 
 
 def option(args, name):

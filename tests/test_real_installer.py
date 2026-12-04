@@ -1,6 +1,6 @@
 """One real build and compile, checked from the outside. Opt-in: slow.
 
-Set ``PCHEALTH_RUN_INSTALLER_TEST=1`` to run it; it is skipped with a
+Set ``PAKCHECK_RUN_INSTALLER_TEST=1`` to run it; it is skipped with a
 reason when Inno Setup's compiler is not found. Everything goes into a
 temporary folder. The installer is never run: its file properties, its
 icon, its manifest and its checksum are read from the file.
@@ -24,9 +24,9 @@ from test_start_route import ROOT, clean_env
 
 pytestmark = [
     pytest.mark.skipif(
-        not os.environ.get("PCHEALTH_RUN_INSTALLER_TEST"),
+        not os.environ.get("PAKCHECK_RUN_INSTALLER_TEST"),
         reason="a real build and compile is slow;"
-        " set PCHEALTH_RUN_INSTALLER_TEST to run it",
+        " set PAKCHECK_RUN_INSTALLER_TEST to run it",
     ),
     pytest.mark.skipif(
         bi.find_compiler() is None,

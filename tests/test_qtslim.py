@@ -33,7 +33,7 @@ LEFT_OUT = (
 
 
 def stage(tmp_path):
-    folder = tmp_path / "PC Health Check"
+    folder = tmp_path / "PakCheck"
     pyside = folder / qtslim.SUPPORT_FOLDER / qtslim.PYSIDE_FOLDER
     for name in KEPT + LEFT_OUT:
         path = pyside / name

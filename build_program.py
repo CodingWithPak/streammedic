@@ -1,4 +1,4 @@
-"""Build ``PC Health Check.exe`` with PyInstaller: the program folder a
+"""Build ``PakCheck.exe`` with PyInstaller: the program folder a
 release ships.
 
 Run it with the project's own Python, from the repository root:

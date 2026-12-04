@@ -43,10 +43,10 @@ def invented_distribution(site, name, files, licence_text=None):
 @pytest.fixture
 def folder(tmp_path):
     """A staged program folder whose packed archive holds two modules."""
-    staged = tmp_path / "PC Health Check"
+    staged = tmp_path / "PakCheck"
     (staged / "_internal").mkdir(parents=True)
     make_program_file(
-        staged / "PC Health Check.exe",
+        staged / "PakCheck.exe",
         {"inventedpkg": "X = 1\n", "otherpkg.core": "Y = 2\n"},
     )
     return staged
@@ -56,8 +56,8 @@ def write(folder, distributions):
     return notices.write_notices(
         ROOT,
         folder,
-        folder / "PC Health Check.exe",
-        "PC Health Check",
+        folder / "PakCheck.exe",
+        "PakCheck",
         "7.3.5",
         distributions,
     )
@@ -80,7 +80,7 @@ def test_the_build_stops_naming_the_package(tmp_path, folder, monkeypatch):
     monkeypatch.setattr(notices.metadata, "distributions", lambda: [bare])
     with pytest.raises(bp.BuildError) as stopped:
         bp.finish_program(
-            ROOT, folder / "PC Health Check.exe", facts.read_facts(ROOT)
+            ROOT, folder / "PakCheck.exe", facts.read_facts(ROOT)
         )
     assert str(stopped.value).startswith("The build stopped:")
     assert "inventedpkg" in str(stopped.value)
@@ -180,8 +180,8 @@ def test_a_missing_licence_stops_the_build_with_a_sentence(tmp_path, folder):
         notices.write_notices(
             bare_root,
             folder,
-            folder / "PC Health Check.exe",
-            "PC Health Check",
+            folder / "PakCheck.exe",
+            "PakCheck",
             "7.3.5",
             [],
         )
