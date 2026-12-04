@@ -130,6 +130,22 @@ jobs:
           .venv\Scripts\python.exe -m pytest tests\test_real_installer.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # The installer that is uploaded below is installed, started and
+      # uninstalled on this throwaway runner. The variable is what lets
+      # the script run: it installs software and refuses to run anywhere
+      # else.
+      - name: Install, start and uninstall the installer
+        env:
+          PCHEALTH_INSTALL_SMOKE_ON_RUNNER: "1"
+        run: |
+          $installer = Get-ChildItem -LiteralPath dist\installer -Filter '*.exe'
+          if (@($installer).Count -ne 1) {
+            Write-Output 'Expected exactly one installer file.'
+            exit 1
+          }
+          .venv\Scripts\python.exe install_smoke.py $installer.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       # Only the installer and its checksum go to the next job.
       - name: Keep the installer for the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,6 +154,7 @@ jobs:
           path: dist/installer/*
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
 
   # The installer must refuse a Windows older than Windows 11. The
   # windows-2022 image is build 20348, which is older than build 22000.
@@ -178,7 +195,8 @@ jobs:
           Write-Output "The installer ended with exit code $($run.ExitCode)."
           # Inno Setup documents exit code 1 as "Setup failed to
           # initialize", which is how it ends when the Windows version is
-          # too low. Nothing else is accepted.
+          # too low. Nothing else is accepted, and the program folder and
+          # the log are checked as well: all three must hold.
           if ($run.ExitCode -ne 1) {
             Write-Output 'Expected exit code 1 (Setup failed to initialize).'
             exit 1
@@ -189,15 +207,15 @@ jobs:
             Write-Output 'A program folder exists after the refusal.'
             exit 1
           }
-          # The sentence in the log is a second proof, not a requirement:
-          # the documentation does not say that Setup logs it.
-          $sentence = 'This program needs Windows 11.'
-          $found = $false
-          if (Test-Path -LiteralPath $log) {
-            $found = [bool](Select-String -LiteralPath $log -SimpleMatch -Pattern $sentence -Quiet)
+          # The log must hold the refusal itself, so a failure for another
+          # reason is not taken for it. Only "Windows 11" is matched: the
+          # rest of the sentence is set in packaging/installer.iss.
+          if (-not (Test-Path -LiteralPath $log)) {
+            Write-Output 'The installer wrote no log, so the refusal cannot be confirmed.'
+            exit 1
           }
-          if ($found) {
-            Write-Output 'The log holds the Windows 11 sentence.'
-          } else {
-            Write-Output '::warning::The log does not hold the Windows 11 sentence; the exit code and the empty program folder are the proof.'
+          if (-not (Select-String -LiteralPath $log -SimpleMatch -Pattern 'Windows 11' -Quiet)) {
+            Write-Output 'The log does not mention Windows 11, so the installer stopped for another reason.'
+            exit 1
           }
+          Write-Output 'The log holds the Windows 11 refusal.'

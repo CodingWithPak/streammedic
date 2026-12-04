@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      commit: ${{ steps.built.outputs.commit }}
     defaults:
       run:
         shell: pwsh
@@ -113,6 +115,31 @@ jobs:
           .venv\Scripts\python.exe build_installer.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # The installer that is uploaded below is installed, started and
+      # uninstalled on this throwaway runner, and the installed folder is
+      # copied out before the program has run. The variable is what lets
+      # the script run: it installs software and refuses to run anywhere
+      # else.
+      - name: Install, start and uninstall the installer
+        env:
+          PCHEALTH_INSTALL_SMOKE_ON_RUNNER: "1"
+        run: |
+          $installer = Get-ChildItem -LiteralPath dist\installer -Filter '*.exe'
+          if (@($installer).Count -ne 1) {
+            Write-Output 'Expected exactly one installer file.'
+            exit 1
+          }
+          .venv\Scripts\python.exe install_smoke.py $installer.FullName --keep-folder dist\installed-program
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The commit that was built, for the next job to compare with the tag.
+      - name: Record the commit that was built
+        id: built
+        run: |
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value "commit=$commit"
+
       # The commit and the installer's digest, written where the owner can
       # compare them with the draft release before publishing.
       - name: Write the commit and the digest to the run summary
@@ -147,21 +174,25 @@ jobs:
           path: dist/installer/*
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
-      # For the owner's check before publishing: this folder is scanned for
-      # personal details on the owner's own PC.
-      - name: Keep the built program folder
+      # For the owner's check before publishing: this is the folder the
+      # installer put on the runner's PC (copied before the program ran),
+      # not the folder before it was wrapped. It is scanned for personal
+      # details on the owner's own PC.
+      - name: Keep the installed program folder
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: program-folder
-          path: dist/PC Health Check
+          path: dist/installed-program
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
   # Job 2 is the only one that can write. It runs no code from the
-  # repository (there is no checkout) and attaches two files to a draft.
+  # repository (there is no checkout) and attaches two files to a new draft.
   draft:
-    name: Make or update the draft release
+    name: Make the draft release
     needs: build
     runs-on: windows-2025
     timeout-minutes: 15
@@ -193,9 +224,11 @@ jobs:
             exit 1
           }
 
-      # A release that is already published is never touched again. The
-      # check fails closed: if GitHub cannot be asked, the run stops.
-      - name: Refuse a tag whose release is already published
+      # This job only creates. When any release (draft or published)
+      # already exists for the tag, it stops and leaves everything as it
+      # is. The check fails closed: if GitHub cannot be asked, the run
+      # stops.
+      - name: Refuse a tag that already has a release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -207,34 +240,65 @@ jobs:
             exit 1
           }
           $same = @(($json -join "`n") | ConvertFrom-Json | Where-Object { $_.tagName -eq $env:TAG })
-          $published = @($same | Where-Object { -not $_.isDraft })
-          if ($published.Count -gt 0) {
-            Write-Output "The release for $env:TAG is already published. Nothing was changed."
+          if ($same.Count -gt 0) {
+            Write-Output "A release for $env:TAG already exists. Nothing was changed. If it is a draft, delete the draft by hand on the Releases page and run this workflow again. A published release is never replaced."
             exit 1
           }
 
-      # The release stays a draft: no step here publishes it. Only the
-      # installer and its .sha256 are attached.
-      - name: Create or update the draft release
+      # The tag must still point at the commit that was built. The tag is
+      # read from GitHub, and a tag that points at a tag object is followed
+      # to the commit under it.
+      - name: Check that the tag still points at the built commit
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
+          BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:BUILT_COMMIT)) {
+            Write-Output 'The build job did not report the commit it built, so nothing was created.'
+            exit 1
+          }
+          $found = gh api "repos/$env:REPO/git/ref/tags/$env:TAG" --jq '.object.type + " " + .object.sha'
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "Could not read the tag $env:TAG from GitHub, so nothing was created."
+            exit 1
+          }
+          $type, $sha = "$found".Trim().Split(' ')
+          $depth = 0
+          while ($type -eq 'tag' -and $depth -lt 5) {
+            $found = gh api "repos/$env:REPO/git/tags/$sha" --jq '.object.type + " " + .object.sha'
+            if ($LASTEXITCODE -ne 0) {
+              Write-Output "Could not read the tag object of $env:TAG, so nothing was created."
+              exit 1
+            }
+            $type, $sha = "$found".Trim().Split(' ')
+            $depth++
+          }
+          if ($type -ne 'commit') {
+            Write-Output "The tag $env:TAG does not lead to a commit, so nothing was created."
+            exit 1
+          }
+          if ($sha -ne $env:BUILT_COMMIT) {
+            Write-Output "The tag $env:TAG now points at $sha, but the installer was built from $env:BUILT_COMMIT. Nothing was created. Check where the tag should point, then delete the tag and push it again as docs/RELEASING.md describes."
+            exit 1
+          }
+          Write-Output "The tag $env:TAG points at the built commit $sha."
+
+      # The release stays a draft: no step here publishes it. Only the
+      # installer and its .sha256 are attached. Nothing is replaced or
+      # edited: a release that exists was refused above, and "create" itself
+      # fails if one appears in the meantime.
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           $installer = (Get-ChildItem -LiteralPath installer -Filter '*.exe').FullName
           $checksum = (Get-ChildItem -LiteralPath installer -Filter '*.sha256').FullName
           $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
           $notes = "Draft made by the release workflow from commit $env:COMMIT. SHA-256 of the installer: $digest. Compare this digest with the run summary before publishing."
-          $json = gh release list --repo $env:REPO --limit 1000 --json tagName,isDraft
+          gh release create $env:TAG $installer $checksum --draft --verify-tag --title "PC Health Check $env:TAG" --notes $notes --repo $env:REPO
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $drafts = @(($json -join "`n") | ConvertFrom-Json | Where-Object { $_.tagName -eq $env:TAG })
-          if ($drafts.Count -gt 0) {
-            gh release upload $env:TAG $installer $checksum --clobber --repo $env:REPO
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            gh release edit $env:TAG --notes $notes --repo $env:REPO
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          } else {
-            gh release create $env:TAG $installer $checksum --draft --verify-tag --title "PC Health Check $env:TAG" --notes $notes --repo $env:REPO
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          }

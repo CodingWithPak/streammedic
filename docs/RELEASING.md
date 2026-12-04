@@ -42,15 +42,19 @@ press the Publish button yourself.
 4. Open the repository's Actions page and open the run named Release. It has
    two jobs.
    - The first job checks the tag, checks that its commit is on `main`, runs
-     the tests, builds the installer, and keeps the installer, its checksum
-     file and the program folder as artifacts.
-   - The second job makes the draft release and attaches the installer and its
-     `.sha256` file to it.
+     the tests, builds the installer, installs it on GitHub's machine, starts
+     the installed program, uninstalls it and checks that nothing is left. It
+     then keeps the installer, its checksum file and the installed program
+     folder as artifacts.
+   - The second job checks that the tag still points at the commit that was
+     built, and makes the draft release with the installer and its `.sha256`
+     file attached.
 
    If a job fails, its message says why. The usual reasons are a tag that does
    not match the version, a tag on a commit that is not on `main`, or a test
-   that fails. Nothing is published in any of these cases. To try again after
-   fixing the cause, delete the tag and push it again:
+   that fails, or the install check on GitHub's machine failing. Nothing is
+   published in any of these cases. To try again after fixing the cause,
+   delete the tag and push it again:
 
    ```
    git push --delete origin v<version>
@@ -62,14 +66,16 @@ press the Publish button yourself.
 
 ## The check before publishing
 
-Do all three parts. If any part does not match, do not publish.
+Do all four parts. If any part does not match, do not publish.
 
 1. **Write down the commit and the digest.** On the run's summary page, find
    the lines "Commit" and "SHA-256". The commit must be the one you meant to
    release (`git rev-parse v<version>` on your PC shows the tag's commit).
-2. **Scan the built program folder on your PC.** On the run page, download the
-   artifact named `program-folder` and unpack it into a new, empty folder.
-   Run the leak scanner over that folder (from the scanner's own folder):
+2. **Scan the installed program folder on your PC.** On the run page, download
+   the artifact named `program-folder` and unpack it into a new, empty folder.
+   It is the folder the installer put on GitHub's machine, so it is what the
+   installer puts on a PC. Run the leak scanner over that folder (from the
+   scanner's own folder):
 
    ```
    python -m leakguard scan --tree "<the new folder>"
@@ -77,8 +83,17 @@ Do all three parts. If any part does not match, do not publish.
 
    It must report nothing. This looks for your name, your home folder and other
    personal details that must never be inside a published program.
-3. **Compare the digest of the draft's installer.** Download the installer from
-   the draft release into a new folder and run:
+3. **Scan the setup file itself.** Download the installer from the draft
+   release into a second new, empty folder (nothing else in it). Run the
+   scanner over that folder:
+
+   ```
+   python -m leakguard scan --tree "<the folder with the setup file>"
+   ```
+
+   It must report nothing. This covers the wrapper around the program, which
+   the scan in step 2 does not see.
+4. **Compare the digest of the setup file.** In that same folder, run:
 
    ```
    Get-FileHash -Algorithm SHA256 "<the downloaded installer>"
@@ -88,13 +103,23 @@ Do all three parts. If any part does not match, do not publish.
    same as the code in the draft's notes, and the same as the code inside the
    draft's `.sha256` file. All four must agree.
 
-## If the release is already published
+## If a release already exists for the tag
 
-The workflow refuses to touch a tag whose release has been published. If you
-re-run a failed or old run for such a tag, the second job stops with a message
-saying the release is already published, and nothing is changed. This is on
-purpose: a published installer is never replaced. To fix a problem in a
-published version, raise the version in `pyproject.toml` and make a new release.
+The workflow only ever creates a draft. If any release for the tag already
+exists, draft or published, the second job stops with a message saying so, and
+nothing is changed. This is on purpose: the workflow never replaces files on a
+release.
+
+1. If the release is a draft, open the Releases page, delete the draft, and
+   run the workflow again (on the run's page, choose Re-run all jobs).
+2. If the release is already published, it is never replaced. To fix a problem
+   in a published version, raise the version in `pyproject.toml` and make a
+   new release.
+
+If the second job says the tag now points at another commit than the one that
+was built, nothing was created. Check what the tag should be. Then delete the
+tag and push it again as in step 4 above, so that a new run builds the right
+commit.
 
 ## Two optional GitHub settings
 
@@ -115,5 +140,6 @@ and "immutable releases" are the final word.
 - It never publishes a release.
 - It never uses any secret of yours. The only credential is the temporary one
   GitHub gives each run, and only the second job may write with it.
+- It never replaces or edits a release that exists.
 - It never attaches the program folder to the release; only the installer and
   its `.sha256` file go there.

@@ -116,6 +116,50 @@ def test_checkout_does_not_keep_the_token(path):
             assert step["with"]["persist-credentials"] is False
 
 
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_every_artifact_upload_may_overwrite_so_a_full_rerun_works(path):
+    uploads = [
+        step
+        for step in steps_of(load(path))
+        if "upload-artifact" in step.get("uses", "")
+    ]
+    assert uploads
+    for step in uploads:
+        assert step["with"]["overwrite"] is True, step["with"]["name"]
+
+
+GUARD = "PCHEALTH_INSTALL_SMOKE_ON_RUNNER"
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_the_smoke_guard_variable_is_set_only_on_the_smoke_step(path):
+    workflow = load(path)
+    assert GUARD not in str(workflow.get("env", {}))
+    for job in workflow["jobs"].values():
+        assert GUARD not in str(job.get("env", {}))
+        for step in job["steps"]:
+            if GUARD in step.get("env", {}):
+                assert step["env"] == {GUARD: "1"}
+                assert "install_smoke.py" in step["run"]
+            else:
+                assert "install_smoke.py" not in step.get("run", "")
+
+
+def smoke_step_of(job):
+    found = [s for s in steps_in(job) if "install_smoke.py" in run_of(s)]
+    assert len(found) == 1
+    script = run_of(found[0])
+    # The one installer file that is uploaded, started from the venv, and
+    # a failure stops the job.
+    assert (
+        "Get-ChildItem -LiteralPath dist\\installer -Filter '*.exe'" in script
+    )
+    assert ".venv\\Scripts\\python.exe install_smoke.py" in script
+    assert "$installer.FullName" in script
+    assert "if ($LASTEXITCODE -ne 0) { exit 1 }" in script
+    return found[0]
+
+
 INNO_URL = (
     "https://github.com/jrsoftware/issrc/releases/download/"
     "is-6_7_3/innosetup-6.7.3.exe"
@@ -255,11 +299,40 @@ class TestCi:
         assert f"'{name}*'" in script
         assert script.index("$run.ExitCode -ne 1") < script.index(f"'{name}*'")
 
-    def test_the_refusal_check_looks_for_the_windows_11_sentence(self):
+    def test_the_refusal_check_requires_windows_11_in_the_log(self):
         script = "\n".join(map(run_of, steps_in(self.jobs["old-windows"])))
-        sentence = re.search(r"\$sentence = '([^']+)'", script).group(1)
+        assert "-SimpleMatch -Pattern 'Windows 11' -Quiet" in script
+        # A missing log, or a log without the words, stops the job.
+        assert "-not (Test-Path -LiteralPath $log)" in script
+        assert "-not (Select-String -LiteralPath $log" in script
+        # Only the part that is not going to change is matched, and the
+        # installer script still says it in its refusal message.
         text = (ROOT / "packaging" / "installer.iss").read_text()
-        assert sentence in text
+        messages = text.split("[Messages]")[1].split("\n[")[0]
+        assert "Windows 11" in messages
+
+    def test_the_refusal_check_has_no_warning_only_outcome(self):
+        script = "\n".join(map(run_of, steps_in(self.jobs["old-windows"])))
+        assert "::warning" not in script
+        assert "$found" not in script
+        # Every one of the three conditions ends in exit 1.
+        for condition in (
+            "$run.ExitCode -ne 1",
+            "Test-Path -Path (Join-Path $programs",
+            "-not (Select-String -LiteralPath $log",
+        ):
+            after = script.split(condition, 1)[1]
+            assert "exit 1" in after.split("}", 1)[0], condition
+
+    def test_the_build_job_installs_the_uploaded_installer_before_upload(self):
+        job = self.jobs["build"]
+        step = smoke_step_of(job)
+        assert step["env"] == {GUARD: "1"}
+        assert "--keep-folder" not in run_of(step)
+        smoke = index_of(job, "install_smoke.py")
+        assert index_of(job, "build_installer.py") < smoke
+        assert index_of(job, "test_real_installer") < smoke
+        assert smoke < index_of(job, "upload-artifact")
 
 
 class TestRelease:
@@ -311,6 +384,7 @@ class TestRelease:
                 "INNO_URL",
                 "-m pytest",
                 "build_installer.py",
+                "install_smoke.py",
                 "GITHUB_STEP_SUMMARY",
                 "upload-artifact",
             )
@@ -332,6 +406,42 @@ class TestRelease:
         assert "- SHA-256: $digest" in step["run"]
         assert "Get-FileHash -Algorithm SHA256" in step["run"]
 
+    def test_the_installer_is_smoke_installed_before_anything_is_uploaded(
+        self,
+    ):
+        step = smoke_step_of(self.build)
+        assert step["env"] == {GUARD: "1"}
+        smoke = index_of(self.build, "install_smoke.py")
+        assert smoke < index_of(self.build, "upload-artifact")
+        assert smoke < index_of(self.build, "GITHUB_STEP_SUMMARY")
+        assert index_of(self.build, "build_installer.py") < smoke
+
+    def test_the_folder_the_installer_made_is_what_gets_scanned(self):
+        step = smoke_step_of(self.build)
+        copy = re.search(r"--keep-folder (\S+)", run_of(step)).group(1)
+        uploads = {
+            s["with"]["name"]: s["with"]["path"]
+            for s in steps_in(self.build)
+            if "upload-artifact" in s.get("uses", "")
+        }
+        assert copy.replace("\\", "/") == uploads["program-folder"]
+        # Not the folder before it was wrapped into the setup file.
+        assert uploads["program-folder"] != (
+            f"dist/{release_facts.DISPLAY_NAME}"
+        )
+
+    def test_the_build_job_reports_the_commit_it_built(self):
+        assert self.build["outputs"] == {
+            "commit": "${{ steps.built.outputs.commit }}"
+        }
+        step = steps_in(self.build)[index_of(self.build, "GITHUB_OUTPUT")]
+        assert step["id"] == "built"
+        assert "git rev-parse HEAD" in step["run"]
+        assert "commit=$commit" in step["run"]
+        assert index_of(self.build, "build_installer.py") < index_of(
+            self.build, "GITHUB_OUTPUT"
+        )
+
     def test_the_installer_its_checksum_and_the_program_folder_are_kept(self):
         uploads = [
             s["with"]
@@ -340,18 +450,64 @@ class TestRelease:
         ]
         assert {u["name"]: u["path"] for u in uploads} == {
             "installer": "dist/installer/*",
-            "program-folder": f"dist/{release_facts.DISPLAY_NAME}",
+            "program-folder": "dist/installed-program",
         }
         assert all(u["if-no-files-found"] == "error" for u in uploads)
 
-    def test_the_published_release_is_refused_before_anything_is_made(self):
-        refuse = index_of(self.draft, "isDraft")
+    def test_any_existing_release_is_refused_before_anything_is_made(self):
+        refuse = index_of(self.draft, "gh release list")
         create = index_of(self.draft, "gh release create")
         assert refuse < create
         script = run_of(steps_in(self.draft)[refuse])
-        assert "-not $_.isDraft" in script
+        # Drafts count too: nothing filters on isDraft.
+        assert "-not $_.isDraft" not in script
+        assert "$_.isDraft" not in script
+        assert "$same.Count -gt 0" in script
+        assert "delete the draft by hand" in script
         assert "$LASTEXITCODE -ne 0" in script
         assert script.count("exit 1") >= 2
+
+    def test_the_draft_job_only_creates(self):
+        script = "\n".join(map(run_of, steps_in(self.draft)))
+        for forbidden in (
+            "--clobber",
+            "gh release upload",
+            "gh release edit",
+            "gh release delete",
+        ):
+            assert forbidden not in script
+        assert script.count("gh release create") == 1
+        assert "gh release list" in script
+        # Listing happens once, in the refusing step, not in the creating one.
+        creating = run_of(steps_in(self.draft)[index_of(self.draft, "create")])
+        assert "gh release list" not in creating
+
+    def test_the_tag_must_still_point_at_the_built_commit(self):
+        index = index_of(self.draft, "BUILT_COMMIT")
+        step = steps_in(self.draft)[index]
+        assert step["env"]["BUILT_COMMIT"] == (
+            "${{ needs.build.outputs.commit }}"
+        )
+        script = run_of(step)
+        # A tag object is followed to the commit under it ("peeled").
+        assert "git/ref/tags/$env:TAG" in script
+        assert "git/tags/$sha" in script
+        assert "$type -eq 'tag'" in script
+        assert "$type -ne 'commit'" in script
+        assert "$sha -ne $env:BUILT_COMMIT" in script
+        assert "IsNullOrWhiteSpace($env:BUILT_COMMIT)" in script
+        assert script.count("exit 1") >= 4
+        assert index_of(self.draft, "isDraft") < index
+        assert index < index_of(self.draft, "gh release create")
+
+    def test_the_draft_job_only_reads_with_gh_api(self):
+        script = "\n".join(map(run_of, steps_in(self.draft)))
+        calls = re.findall(r"gh api [^\n]*", script)
+        assert calls
+        for call in calls:
+            assert not re.search(
+                r"(-X|--method|-f|-F|--field|--raw-field|--input)\b", call
+            ), call
 
     def test_the_release_is_only_ever_a_draft(self):
         script = "\n".join(map(run_of, steps_in(self.draft)))
@@ -362,10 +518,10 @@ class TestRelease:
             "--latest",
             "--prerelease=false",
             "gh release edit $env:TAG --draft",
-            "gh api",
         ):
             assert forbidden not in script
         assert script.count("gh release") == script.count("--repo")
+        # Every gh call that can change something names its repository.
 
     def test_only_the_installer_and_its_checksum_are_attached(self):
         text = str(self.draft)
@@ -377,7 +533,6 @@ class TestRelease:
         ]
         assert [d["name"] for d in downloads] == ["installer"]
         script = "\n".join(map(run_of, steps_in(self.draft)))
-        assert "$installer $checksum --clobber" in script
         assert "$installer $checksum --draft" in script
 
 
@@ -401,5 +556,14 @@ class TestReleasingGuide:
         assert "**Tag protection.**" in self.text
         assert "**Immutable releases.**" in self.text
 
-    def test_it_says_a_published_tag_is_refused(self):
+    def test_it_says_any_existing_release_is_refused(self):
         assert "already published" in self.text
+        assert "delete the draft" in self.text.lower()
+        assert "never replaces files" in self.text
+
+    def test_it_scans_the_installed_folder_and_the_setup_file(self):
+        assert "Scan the installed program folder" in self.text
+        assert "Scan the setup file itself" in self.text
+        assert self.text.count("leakguard scan --tree") == 2
+        assert "run summary" in self.text
+        assert "Do all four parts" in self.text
