@@ -250,7 +250,17 @@ def disk_case(rng):
         )
         # A size of zero is a drive whose free space could not be read.
         size = rng.choice((1000 * 1024**3, 512 * 1024**3, 0))
-        free = rng.choice((10 * 1024**3, 40 * 1024**3, 300 * 1024**3))
+        # One byte under each free-space edge reaches "just under".
+        under_edges = tuple(
+            size * edge // 100 - 1
+            for edge in (
+                disk_memory.FREE_BAD_PERCENT,
+                disk_memory.FREE_WARN_PERCENT,
+            )
+        )
+        free = rng.choice(
+            (10 * 1024**3, 40 * 1024**3, 300 * 1024**3) + under_edges
+        )
         free = free if size else 0
         hostile.append(volume(letter, size, free))
         mirror.append(volume(_mirror_letter(letter), size, free))

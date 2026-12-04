@@ -61,14 +61,32 @@ def lines(size: int, free: int) -> tuple[str, str]:
     return on.found, off.found
 
 
+# The free-space edges, in percent: under the first is a problem, under
+# the second a warning.
+EDGES = (disk_memory.FREE_BAD_PERCENT, disk_memory.FREE_WARN_PERCENT)
+
+
+def just_under(value: Decimal, shown: Decimal) -> bool:
+    """Whether the exact value is under an edge but is shown as the edge."""
+    return any(value < edge and shown == edge for edge in EDGES)
+
+
 def drive_lines(size: int, free: int) -> tuple[str, str]:
     """What the rule should say, from the independent calculation."""
+    value = exact(free, size, 100)
     percent, percent_whole = expected(free, size, 100)
     gib_free, gib_free_whole = expected(free, GIB)
     gib_size, _ = expected(size, GIB)
-    on = f"Drive C: has {percent_whole}% free (about {gib_free_whole} GB)."
+    under_on = just_under(value, Decimal(percent_whole))
+    under_off = just_under(value, Decimal(percent))
+    words_on = "just under " if under_on else ""
+    words_off = "just under " if under_off else ""
+    on = (
+        f"Drive C: has {words_on}{percent_whole}% free "
+        f"(about {gib_free_whole} GB)."
+    )
     off = (
-        f"Drive C: has {percent}% free "
+        f"Drive C: has {words_off}{percent}% free "
         f"({trim(gib_free)} GB of {trim(gib_size)} GB)."
     )
     return on, off
@@ -131,9 +149,9 @@ def test_free_space_ties_round_half_up_in_both_modes(size, free, on, off):
         (945, "9", "9.5"),
         (946, "9", "9.5"),
         (949, "9", "9.5"),
-        (950, "10", "9.5"),
-        (954, "10", "9.5"),
-        (955, "10", "9.6"),
+        (950, "just under 10", "9.5"),
+        (954, "just under 10", "9.5"),
+        (955, "just under 10", "9.6"),
     ],
     ids=["9.44", "9.45", "9.46", "9.49", "9.5", "9.54", "9.55"],
 )
@@ -199,14 +217,36 @@ def test_many_drives_agree_with_the_exact_calculation():
     sizes = [GIB * n for n in (1, 7, 64, 200, 256, 500, 1000, 2000)]
     sizes += [pick.randrange(GIB, 4096 * GIB) for _ in range(40)]
     checked = 0
+    under = {"on": 0, "off": 0, "neither": 0}
     for size in sizes:
         limit = size * disk_memory.FREE_WARN_PERCENT // 100
         frees = {0, limit - 1, size // 40, (size // 1000) * 25}
         frees |= {pick.randrange(0, limit) for _ in range(25)}
+        for edge in EDGES:
+            at = size * edge // 100
+            # One byte either side of the edge, and either side of the
+            # half units below it at both precisions.
+            frees |= {at - 1, at, at + 1}
+            frees |= {size * (edge * 10 - 1) // 1000 + d for d in (-1, 0, 1)}
+            frees |= {size * (edge * 2 - 1) // 200 + d for d in (-1, 0, 1)}
         for free in sorted(f for f in frees if 0 <= f * 100 < size * 10):
-            assert lines(size, free) == drive_lines(size, free), (size, free)
+            on, off = lines(size, free)
+            assert (on, off) == drive_lines(size, free), (size, free)
+            # "just under" appears exactly when the exact value is under
+            # an edge and the shown figure equals it.
+            value = exact(free, size, 100)
+            tenth, whole = expected(free, size, 100)
+            assert ("just under" in on) == just_under(value, Decimal(whole))
+            assert ("just under" in off) == just_under(value, Decimal(tenth))
+            if "just under" in off:
+                under["off"] += 1
+            if "just under" in on:
+                under["on"] += 1
+            else:
+                under["neither"] += 1
             checked += 1
     assert checked > 500
+    assert min(under.values()) > 20, under
 
 
 def test_both_views_show_the_figure_the_rule_made(qapp):
@@ -289,23 +329,150 @@ def test_free_space_level_follows_the_exact_value_at_each_edge(
     assert level(size, edge + 1) is at_or_over
 
 
-@pytest.mark.parametrize(
-    "percent",
-    [disk_memory.FREE_WARN_PERCENT, disk_memory.FREE_BAD_PERCENT],
-)
-def test_just_under_a_free_space_edge_shows_the_edge_figure(percent):
-    """What is shown when the exact value is under an edge but rounds to it.
+# --- just under an edge (ticket 53) ---------------------------------------
+#
+# A 1000 GB drive: 50 GB free is exactly 5%, 100 GB exactly 10%. One
+# unit is one byte. Under an edge whose figure the shown form rounds up
+# to, the line says "just under"; at and over the edge it reads as before.
 
-    One byte under 10% shows "10% free" and "10.0% free" under the
-    warning; one byte under 5% shows "5% free" and "5.0% free" under
-    the problem, as a drive at exactly 5% does under the warning. Each
-    form is rounded once from the exact value, and both round up to the
-    edge. The wording is kept until the owner rules on it (ticket 45).
-    """
+
+def found_lines(size: int, free: int) -> tuple[str, str] | None:
+    """The Found lines with hiding on and off, or None with no finding."""
+    result = disk_memory.evaluate(ok([volume("C", size, free)]))
+    if not result.findings:
+        return None
+    return lines(size, free)
+
+
+@pytest.mark.parametrize(
+    ("free", "on", "off"),
+    [
+        (
+            50 * GIB - 1,
+            "Drive C: has just under 5% free (about 50 GB).",
+            "Drive C: has just under 5.0% free (50 GB of 1000 GB).",
+        ),
+        (
+            50 * GIB,
+            "Drive C: has 5% free (about 50 GB).",
+            "Drive C: has 5.0% free (50 GB of 1000 GB).",
+        ),
+        (
+            50 * GIB + 1,
+            "Drive C: has 5% free (about 50 GB).",
+            "Drive C: has 5.0% free (50 GB of 1000 GB).",
+        ),
+        (
+            100 * GIB - 1,
+            "Drive C: has just under 10% free (about 100 GB).",
+            "Drive C: has just under 10.0% free (100 GB of 1000 GB).",
+        ),
+        (100 * GIB, None, None),
+        (100 * GIB + 1, None, None),
+    ],
+    ids=["5-1", "5", "5+1", "10-1", "10", "10+1"],
+)
+def test_one_byte_under_at_and_over_each_edge(free, on, off):
     size = 1000 * GIB
-    on, off = lines(size, size * percent // 100 - 1)
-    assert f" has {percent}% free " in on
-    assert f" has {percent}.0% free " in off
+    want = None if on is None else (on, off)
+    assert found_lines(size, free) == want
+    if want is not None:
+        assert drive_lines(size, free) == want
+
+
+@pytest.mark.parametrize(
+    ("free", "on", "off"),
+    [
+        # 4.9%: the whole form rounds up to the edge, the tenth does not.
+        (
+            49 * GIB,
+            "Drive C: has just under 5% free (about 49 GB).",
+            "Drive C: has 4.9% free (49 GB of 1000 GB).",
+        ),
+        # 4.5% is a tie: it rounds up to 5, which is the edge.
+        (
+            45 * GIB,
+            "Drive C: has just under 5% free (about 45 GB).",
+            "Drive C: has 4.5% free (45 GB of 1000 GB).",
+        ),
+        # One byte under 4.5%: shown as 4%, nothing to explain.
+        (
+            45 * GIB - 1,
+            "Drive C: has 4% free (about 45 GB).",
+            "Drive C: has 4.5% free (45 GB of 1000 GB).",
+        ),
+        # 4.95% rounds up to 5.0 at a tenth as well.
+        (
+            495 * GIB // 10,
+            "Drive C: has just under 5% free (about 50 GB).",
+            "Drive C: has just under 5.0% free (49.5 GB of 1000 GB).",
+        ),
+        # 9.5%, the tie under the warning's edge.
+        (
+            95 * GIB,
+            "Drive C: has just under 10% free (about 95 GB).",
+            "Drive C: has 9.5% free (95 GB of 1000 GB).",
+        ),
+        # Well inside a level reads as before.
+        (
+            25 * GIB,
+            "Drive C: has 3% free (about 25 GB).",
+            "Drive C: has 2.5% free (25 GB of 1000 GB).",
+        ),
+        (
+            70 * GIB,
+            "Drive C: has 7% free (about 70 GB).",
+            "Drive C: has 7.0% free (70 GB of 1000 GB).",
+        ),
+    ],
+    ids=["4.9", "4.5", "4.5-1", "4.95", "9.5", "2.5", "7"],
+)
+def test_just_under_follows_each_shown_form(free, on, off):
+    size = 1000 * GIB
+    assert drive_lines(size, free) == (on, off)
+    assert lines(size, free) == (on, off)
+
+
+def test_both_views_say_just_under(qapp):
+    size, free = 1000 * GIB, 50 * GIB - 1
+    checks = test_scan.fake_checks(disk=ok([volume("C", size, free)]))
+    finished = scan.Scan(checks, scan.collect_all(checks))
+    on, off = drive_lines(size, free)
+    assert "just under" in on and "just under" in off
+    for hidden in (True, False):
+        in_window, _ = views.window_texts(qapp, finished, hidden)
+        in_text, _ = views.text_mode(finished, hidden)
+        assert in_window == in_text
+        assert (on if hidden else off) in in_text
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "edge", "under_whole", "under_tenth"),
+    [
+        (499, 100, 5, True, True),  # 4.99
+        (49, 10, 5, True, False),  # 4.9
+        (9, 2, 5, True, False),  # 4.5, a tie
+        (899, 200, 5, False, False),  # 4.495
+        (5, 1, 5, False, False),  # at the edge
+        (501, 100, 5, False, False),  # over it
+        (999, 100, 10, True, True),  # 9.99
+        (1899, 200, 10, False, False),  # 9.495
+        (0, 1, 0, False, False),  # nothing is under 0
+    ],
+)
+def test_figure_says_when_it_is_just_under_an_edge(
+    part, whole, edge, under_whole, under_tenth
+):
+    figure = figures.figure_of(part, whole)
+    assert figure.whole_just_under(edge) is under_whole
+    assert figure.one_decimal_just_under(edge) is under_tenth
+    value = exact(part, whole)
+    assert just_under_edge(value, half_up(value, WHOLE), edge) is under_whole
+    assert just_under_edge(value, half_up(value, TENTH), edge) is under_tenth
+
+
+def just_under_edge(value: Decimal, shown: Decimal, edge: int) -> bool:
+    return value < edge and shown == edge
 
 
 def test_memory_level_follows_the_exact_value_at_its_edge():
@@ -314,8 +481,9 @@ def test_memory_level_follows_the_exact_value_at_its_edge():
     used_at_edge = total * edge // 100
     assert memory_line(total, total - used_at_edge) is None
     just_over = memory_line(total, total - used_at_edge - 1)
-    # Just over 90% shows "90%": the level says nearly full, the figure
-    # says 90, and the warning is for anything above 90.
+    # Just over 90% shows "90%" at the warning. Nothing is shown at or
+    # under 90%, so "90%" never appears at two levels and the line has no
+    # "just over" (ticket 53).
     assert (
         just_over == f"{edge}% of the PC's memory was in use during the scan."
     )

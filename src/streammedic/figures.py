@@ -10,7 +10,10 @@ the other, so a value is never rounded twice (9.46% shows "9.5%" and
 "9%", not "10%").
 
 Thresholds are never decided here: a rule compares the raw whole
-numbers, and only then asks for a figure to show.
+numbers, and only then asks for a figure to show. What is decided
+here, beside the rounding, is whether a shown figure hides that the
+exact value is under an edge (4.6% shown as "5%" against an edge of
+5%), so the rule can say "just under".
 """
 
 from __future__ import annotations
@@ -61,6 +64,31 @@ class Figure:
     def whole(self) -> int:
         """The exact value to the nearest whole unit: 9.46 gives 9."""
         return _half_up(self.numerator, self.denominator)
+
+    def whole_just_under(self, edge: int) -> bool:
+        """Whether the value is under ``edge`` but ``whole()`` shows it.
+
+        4.5 against 5 is just under (it shows 5); 4.4 and 5 are not.
+        """
+        return self._just_under(edge, 1)
+
+    def one_decimal_just_under(self, edge: int) -> bool:
+        """Whether the value is under ``edge`` but ``one_decimal()`` shows it.
+
+        4.95 against 5 is just under (it shows 5.0); 4.9 and 5 are not.
+        """
+        return self._just_under(edge, _TENTHS)
+
+    def _just_under(self, edge: int, steps: int) -> bool:
+        """Under ``edge`` exactly, yet ``edge`` when rounded to 1/steps.
+
+        Both sides are compared as whole numbers, so a figure that only
+        looks equal to the edge after rounding is told apart from one
+        that is.
+        """
+        under = self.numerator < edge * self.denominator
+        shown = _half_up(self.numerator * steps, self.denominator)
+        return under and shown == edge * steps
 
 
 def figure_of(numerator: int, denominator: int) -> Figure:

@@ -16,7 +16,7 @@ from datetime import datetime
 from streammedic import devicetext
 from streammedic.devicekind import Kind
 from streammedic.devicemaker import maker_of
-from streammedic.figures import gigabytes, percent_of
+from streammedic.figures import Figure, gigabytes, percent_of
 from streammedic.model import CheckResult, Finding, Note, Severity, ToolNote
 from streammedic.numberwords import count_words
 from streammedic.powershell import PsResult
@@ -37,6 +37,10 @@ OK_LINE = "Disks are healthy, drives have room and memory is fine."
 # A drive with less free space than this (percent) is a warning, then bad.
 FREE_WARN_PERCENT = 10
 FREE_BAD_PERCENT = 5
+FREE_EDGES = (FREE_BAD_PERCENT, FREE_WARN_PERCENT)
+# Said before a free-space figure that is shown as an edge while the
+# exact value is under it, so one figure never reads at two levels.
+JUST_UNDER = "just under"
 # Memory in use above this (percent) at scan time is a warning.
 MEMORY_WARN_PERCENT = 90
 # This many low-memory events in the window is a warning.
@@ -142,6 +146,21 @@ _VOLUME_MEANS = (
 )
 
 
+def _free_percent(percent: Figure, tenths: bool) -> str:
+    """A drive's free percent as shown: to a tenth, or to a whole.
+
+    Comes with "just under" when the exact value is under one of the
+    free-space edges but the shown figure equals it.
+    """
+    shown = percent.one_decimal() if tenths else str(percent.whole())
+    hides_edge = (
+        percent.one_decimal_just_under if tenths else percent.whole_just_under
+    )
+    if any(hides_edge(edge) for edge in FREE_EDGES):
+        return f"{JUST_UNDER} {shown}%"
+    return f"{shown}%"
+
+
 def _volume_finding(letter: str, size: int, free: int) -> Finding:
     """A drive with its exact figures (hiding off)."""
     bad = free * 100 < size * FREE_BAD_PERCENT
@@ -153,7 +172,8 @@ def _volume_finding(letter: str, size: int, free: int) -> Finding:
             else (f"Drive {letter}: is running low on space")
         ),
         found=(
-            f"Drive {letter}: has {percent_of(free, size).one_decimal()}% "
+            f"Drive {letter}: has "
+            f"{_free_percent(percent_of(free, size), tenths=True)} "
             f"free ({gigabytes(free).trimmed()} GB of "
             f"{gigabytes(size).trimmed()} GB)."
         ),
@@ -174,7 +194,8 @@ def _safe_volume_finding(letter: str | None, size: int, free: int) -> Finding:
             else f"{drive} is running low on space"
         ),
         found=(
-            f"{drive} has {percent_of(free, size).whole()}% free "
+            f"{drive} has "
+            f"{_free_percent(percent_of(free, size), tenths=False)} free "
             f"(about {gigabytes(free).whole()} GB)."
         ),
         means=_VOLUME_MEANS,

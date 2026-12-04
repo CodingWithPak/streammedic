@@ -91,7 +91,11 @@ free space is shown to the nearest tenth (`9.5% free`, `18.5 GB`); with it on,
 and for memory in use, to the nearest whole number (`9% free`, `about 18 GB`).
 Each form is right for its own precision and is not made from the other, so a
 drive with 9.46% free shows `9.5%` with hiding off and `9%` with it on, and
-18.46 GB free shows `18.5 GB` and `about 18 GB`.
+18.46 GB free shows `18.5 GB` and `about 18 GB`. When the exact free space is
+under a level's edge (5% or 10%) but the shown figure equals that edge, the line
+says so: `has just under 5% free` with hiding on, `has just under 5.0% free` with
+it off. Every other line reads as above, so one figure is never shown at two
+levels.
 
 ## Recent results and "Show all results"
 

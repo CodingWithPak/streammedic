@@ -1,4 +1,4 @@
-"""The hiding proof reaches every service and crash sentence family.
+"""The hiding proof reaches every service, crash and free-space family.
 
 ``test_hidden_closed`` shows that hostile record text never changes the
 hidden report, but only for the sentences its random cases produce. This
@@ -9,8 +9,10 @@ or changed, and fails with the name of any family never reached.
 The families are read from the rules' own words: every ``_MEANS_*``
 sentence and every ``*_VERB`` phrase of the services rules, and the
 findings the crashes rules' text functions for Windows components and
-for programs that run from a Windows folder make. A sentence
-added there later without a case that reaches it fails here.
+for programs that run from a Windows folder make; and the free-space
+line that says a drive is just under each of the disk rules' edges
+(ticket 53). A sentence added there later without a case that reaches
+it fails here.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from datetime import datetime, timezone
 import test_hidden_closed as proof
 
 from streammedic.programkind import Kind
-from streammedic.rules import crashes, services
+from streammedic.rules import crashes, disk_memory, services
 
 SEED = 11  # the seed of the proof's main test
 
@@ -88,6 +90,16 @@ def _crash_families() -> dict[str, object]:
     return families
 
 
+def _disk_families() -> dict[str, object]:
+    return {
+        f"free space just under {edge}%": (
+            "disk found has",
+            f" has {disk_memory.JUST_UNDER} {edge}% free ",
+        )
+        for edge in disk_memory.FREE_EDGES
+    }
+
+
 def _reached(family, items) -> bool:
     how = family[0]
     for check, item in items:
@@ -106,11 +118,18 @@ def _reached(family, items) -> bool:
         elif how == "steps" and check == crashes.NAME:
             if item.do == family[1]:
                 return True
+        elif how == "disk found has" and check == disk_memory.NAME:
+            if family[1] in item.found:
+                return True
     return False
 
 
 def families() -> dict[str, object]:
-    return {**_service_families(), **_crash_families()}
+    return {
+        **_service_families(),
+        **_crash_families(),
+        **_disk_families(),
+    }
 
 
 def reach_counts(seed: int = SEED) -> Counter:
@@ -132,6 +151,7 @@ def test_the_families_are_read_from_the_rules():
     assert any("_MEANS_ERROR_MANY" in n for n in names)
     assert any("nameless Windows-folder programs" in n for n in names)
     assert any("Windows-folder program chrome.exe" in n for n in names)
+    assert len([n for n in names if n.startswith("free space just")]) == 2
 
 
 def test_every_sentence_family_is_reached_by_the_proof():
