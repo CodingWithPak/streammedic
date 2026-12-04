@@ -103,8 +103,12 @@ point:
   text mode (stated in [docs/PRIVACY.md](docs/PRIVACY.md)). Code that rebuilds a report from findings already
   converted with names can still print them.
 - **Free space has two forms**: "3% free (about 30 GB)" with hiding on and "3.0% free
-  (30 GB of 1000 GB)" with it off. The coarse form is the exact one rounded half up, so
-  the two never disagree (rule in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
+  (30 GB of 1000 GB)" with it off. Each form is rounded once from the exact value, half
+  up, to the precision it shows: 9.46% reads "9%" with hiding on and "9.5%" with it off
+  (rule in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
+- **A drive just under a level's edge shows the edge figure**: one byte under 5% free reads
+  "5% free" at the problem level, and a drive at exactly 5% reads "5% free" at the warning
+  level. The level is decided on the exact value. Open question: say "just under 5% free".
 
 ## Declined
 
