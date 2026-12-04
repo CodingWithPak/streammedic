@@ -2,7 +2,8 @@
 
 The verdict's words live in ``verdict``; these are the rest: the word
 for each severity, the "could not check" phrase, the heading over the
-steps and the hints that name text mode's options. A view places them
+steps, the hints that name text mode's options and the command line's
+usage text. A view places them
 and writes none of its own, so the window and text mode read the same.
 """
 
@@ -22,6 +23,18 @@ STEPS_HEADING = "What to do"
 # sentence; the window has switches instead.
 SHOW_ALL_HINT = "Use --show-all to see older results."
 HIDE_FAILED_HINT = "Run again, or use --show-identifying on a private screen."
+
+# The command line's own words (``python -m pchealth``).
+USAGE = (
+    "usage: python -m pchealth [--text [--show-identifying] [--show-all]]"
+    " [--help]\n"
+    "  (no option)         open the window\n"
+    "  --text              scan this PC and print the result as plain text\n"
+    "  --show-identifying  with --text, show names, paths and addresses\n"
+    "  --show-all          with --text, also show older results\n"
+    "  --help              show this message"
+)
+SCAN_CANCELLED = "Scan cancelled."
 
 
 def severity_word(severity: Severity) -> str:

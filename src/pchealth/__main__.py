@@ -9,16 +9,7 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from pchealth import children, containment, scan, textview
-
-USAGE = (
-    "usage: python -m pchealth [--text [--show-identifying] [--show-all]]"
-    " [--help]\n"
-    "  (no option)         open the window\n"
-    "  --text              scan this PC and print the result as plain text\n"
-    "  --show-identifying  with --text, show names, paths and addresses\n"
-    "  --show-all          with --text, also show older results\n"
-    "  --help              show this message"
-)
+from pchealth.messages import SCAN_CANCELLED, USAGE
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -68,7 +59,7 @@ def main(
     except KeyboardInterrupt:
         cancel.set()
         children.end_every_child(scan.RELEASE_SECONDS)
-        out.write("Scan cancelled.\n")
+        out.write(SCAN_CANCELLED + "\n")
         return 130
 
 
