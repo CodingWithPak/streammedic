@@ -31,6 +31,14 @@ from pathlib import Path
 
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 LICENSES_FOLDER = "licenses"
+# The project's own licence, copied from the repository root into the
+# program folder beside the notices: the MIT licence asks that its
+# notice go with every copy.
+PROJECT_LICENSE = "LICENSE"
+LICENSE_MISSING = (
+    "the project's LICENSE file is missing from the repository, so the"
+    " program would ship without its own licence."
+)
 SUPPORT_FOLDER = "_internal"
 # The licence texts kept in the repository, for Qt, PySide6 and Shiboken.
 QT_LICENSE_TEXTS = (
@@ -299,6 +307,9 @@ def write_notices(
     ``root`` is the repository (for the Qt licence texts). Returns the
     bundled components; raises NoticeError when a text is missing.
     """
+    project_licence = root / PROJECT_LICENSE
+    if not project_licence.is_file():
+        raise NoticeError(LICENSE_MISSING)
     components = bundled_components(
         program_folder, program_file, distributions
     )
@@ -311,9 +322,10 @@ def write_notices(
         f"{display_name} {version}: third-party software",
         "=" * 40,
         "",
-        f"{display_name} is released under the MIT licence. It includes the",
-        "software below, each under its own licence. The licence texts are",
-        f"in the {LICENSES_FOLDER} folder beside this file.",
+        f"{display_name} is released under the MIT licence ({PROJECT_LICENSE}",
+        "beside this file). It includes the software below, each under its",
+        "own licence. The licence texts are in the",
+        f"{LICENSES_FOLDER} folder beside this file.",
         "",
         "Packages",
         "--------",
@@ -353,6 +365,7 @@ def write_notices(
         *(f"  {LICENSES_FOLDER}\\PyInstaller\\{name}" for name in names),
         "",
     ]
+    shutil.copyfile(project_licence, program_folder / PROJECT_LICENSE)
     (program_folder / NOTICES_NAME).write_text(
         "\n".join(lines), encoding="utf-8"
     )

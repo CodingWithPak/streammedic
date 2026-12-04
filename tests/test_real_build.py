@@ -188,6 +188,11 @@ def test_the_notices_name_the_runtime_packages_only(built):
     assert list((licences / "PyInstaller").iterdir())
 
 
+def test_the_projects_licence_ships_beside_the_notices(built):
+    shipped = built.parent / notices.PROJECT_LICENSE
+    assert shipped.read_bytes() == (ROOT / "LICENSE").read_bytes()
+
+
 # --- scan -----------------------------------------------------------------
 
 

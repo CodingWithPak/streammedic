@@ -159,3 +159,32 @@ def test_the_kept_licence_texts_are_the_full_version_3_texts():
     assert gpl.lstrip().startswith(GPL_TITLE)
     assert "Version 3, 29 June 2007" in gpl
     assert "END OF TERMS AND CONDITIONS" in gpl
+
+
+# --- the project's own licence (review R1-9) ---------------------------
+
+
+def test_the_projects_licence_is_copied_beside_the_notices(folder):
+    write(folder, [])
+    shipped = folder / notices.PROJECT_LICENSE
+    assert shipped.read_bytes() == (ROOT / "LICENSE").read_bytes()
+    assert (folder / notices.NOTICES_NAME).is_file()
+    text = (folder / notices.NOTICES_NAME).read_text(encoding="utf-8")
+    assert notices.PROJECT_LICENSE in text.split("Packages")[0]
+
+
+def test_a_missing_licence_stops_the_build_with_a_sentence(tmp_path, folder):
+    bare_root = tmp_path / "repository"
+    bare_root.mkdir()
+    with pytest.raises(notices.NoticeError) as stopped:
+        notices.write_notices(
+            bare_root,
+            folder,
+            folder / "PC Health Check.exe",
+            "PC Health Check",
+            "7.3.5",
+            [],
+        )
+    assert str(stopped.value) == notices.LICENSE_MISSING
+    assert not (folder / notices.NOTICES_NAME).exists()
+    assert not (folder / notices.PROJECT_LICENSE).exists()
