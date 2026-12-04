@@ -90,11 +90,17 @@ point:
   makes one normalised value from an event's path (ASCII space and tab trimmed, A to Z in
   lower case) and compares it exactly. Do not add special cases to that rule; the class
   check `tests/test_crash_path_class.py` holds it.
-- **PowerShell's module search is limited, not closed.** The child gets a module path of
-  the PowerShell home's modules folder only (taken on 2026-12-03, once declined); Windows
-  PowerShell itself adds the Program Files modules folder, which Windows reports. Its module
-  cache stays at the default place, so Windows PowerShell may update that cache in the
-  user's profile when it runs. Pointing it at `NUL` was measured and made the scan about
+- **PowerShell searches no module folder for a command (ticket 51).** Every command turns
+  module auto-loading off and imports the Windows modules its collector lists, by full path
+  from `$PSHOME\Modules`; `tests/test_module_lists.py` holds the lists to the commands. The
+  child's module path is still the PowerShell home's modules folder only (taken on
+  2026-12-03, once declined), and Windows PowerShell still adds the Program Files modules
+  folder to it, but nothing in a command looks there. What remains: a Windows module may
+  itself load another module inside PowerShell's home (Storage loads CimCmdlets, which the
+  disk check lists anyway); the class check sees the commands a script names, not those a
+  module calls inside, so the real-run tests are what catch such a gap. The module cache
+  stays at the default place, so Windows PowerShell may update that cache in the user's
+  profile when it runs. Pointing it at `NUL` was measured and made the scan about
   2.7 seconds slower (median of three runs, 3.3 s against 6.0 s), and is not done.
 - **Program names are shown in lower case** when names are shown, for the same reason.
 - **The date of an unexpected shutdown** is the date Windows recorded it, which is the next
@@ -200,6 +206,9 @@ Later:
 - Every PowerShell command is a fixed constant; nothing is interpolated into it.
 - PowerShell starts with an environment made for it (`powershell.child_environment`): the
   parent's module path and module cache setting are never passed on.
+- Module auto-loading stays off. A command's modules are named in its collector's
+  `MODULES` list and imported in one place (`powershell.import_lines`); no command text
+  imports a module by hand.
 - With hiding on, nothing from a record's text fields is copied to output. New text shown in
   that mode comes from a fixed list or a sentence in the code, and the closed-set and paired
   tests in `tests/test_hidden_closed.py` are extended to cover it.

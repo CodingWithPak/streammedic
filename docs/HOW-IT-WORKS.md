@@ -166,6 +166,17 @@ checks), `switch.py`, `verdictlight.py`, `workingmark.py` (the pencil loop) and
   error stops the command, so it returns parsed JSON or a reason it could not
   be done, never an empty answer for a refused query. `lookback.py` holds the
   30-day look-back that the queries and the sentences share.
+- Each collector names, beside its command, the Windows modules that command
+  uses (`MODULES`). Every command turns PowerShell's module auto-loading off
+  and imports only those modules, each by its full path in the modules folder
+  of PowerShell's own home (`$PSHOME\Modules`). No module folder is searched
+  for a command, so a module installed elsewhere cannot stand in for a Windows
+  command, and PowerShell does not first analyse every installed module (on a
+  machine with many large modules that took over 20 seconds in each process
+  and passed the 30-second limit). A command whose module is not on its list
+  fails with "command not found" and the check says it could not be done.
+  `tests/test_module_lists.py` checks each list against the commands its
+  script really uses.
 - `children.py` starts each PowerShell process and owns it until it is
   confirmed ended, with a limit on how much output is read. `containment.py`
   puts the program in a Windows job object at start, so its children end with

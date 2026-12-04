@@ -41,6 +41,13 @@ program does not write that file and does not choose what goes into it. The
 promises above say "the program itself" for this reason: they do not cover
 what Windows PowerShell does for itself.
 
+Each command also turns PowerShell's module auto-loading off and imports
+only the Windows modules it names, by their full path in PowerShell's own
+folder. PowerShell then searches no other module for a command, and no
+module from outside Windows' own folder is loaded. Whether PowerShell still
+updates its cache is its own doing; the program does not rely on it either
+way.
+
 The program could tell PowerShell to use no cache, by setting the child
 process's `PSModuleAnalysisCachePath` to `NUL`. That was measured: a scan took
 about 2.7 seconds longer (median of three runs, 3.3 seconds against 6.0
