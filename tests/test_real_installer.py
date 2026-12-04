@@ -156,6 +156,13 @@ def test_the_file_properties_carry_version_and_name_only(installer):
 
 
 def test_the_installer_asks_for_no_elevation(installer):
+    """Windows prompts for no password before the installer starts.
+
+    This does not prove the install stays unelevated: Inno Setup 6's
+    loader is "asInvoker" even with ``PrivilegesRequired=admin`` and
+    elevates by starting itself again. The script's line is held by
+    ``test_installer_script.py``; the run itself is checked in Sandbox.
+    """
     path, _printed = installer
     levels = re.findall(
         r'requestedExecutionLevel\s+level="(\w+)"', manifest(path)
