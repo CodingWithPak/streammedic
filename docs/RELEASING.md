@@ -137,7 +137,7 @@ Do all four parts. If any part does not match, do not publish.
    ```
 
    This looks for your name, your home folder and other personal details that
-   must never be inside a published program. On the first release (0.1.0) it
+   must never be inside a published program. On the first release it
    reported 111 findings, none of them yours. Expect the same two kinds each
    time, and check each before you accept it:
 
