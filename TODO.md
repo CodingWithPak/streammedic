@@ -205,7 +205,11 @@ Later:
   rights.
 - Every PowerShell command is a fixed constant; nothing is interpolated into it.
 - PowerShell starts with an environment made for it (`powershell.child_environment`): the
-  parent's module path and module cache setting are never passed on.
+  parent's module path and module cache setting are never passed on, and `windir` and
+  `SystemRoot` are set from the Windows folder Windows reports
+  (`GetSystemWindowsDirectoryW`), whatever the parent's spelling. Every environment
+  variable a listed module's manifest reads must be one of those (review R3-1; the manifest
+  check in `tests/test_module_lists.py`).
 - Module auto-loading stays off. A command's modules are named in its collector's
   `MODULES` list and imported in one place (`powershell.import_lines`); no command text
   imports a module by hand.

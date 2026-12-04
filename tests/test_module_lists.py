@@ -8,6 +8,12 @@ full script, finds every command name in it, and looks each one up with
 only the listed modules imported. A missing module fails the check with
 the command's name and the module that holds it.
 
+The manifest check reads the manifest of every listed module in
+PowerShell's own module folder and finds every environment variable it
+uses (``$env:NAME``): each one must be a setting the child gets from a
+value Windows reports, not one it inherits from the parent. Windows'
+Storage manifest builds the path of a file it loads from ``$env:windir``.
+
 The decoy tests put a module that exports functions named like the
 system commands on the module path the parent passes on and on the path
 the child searches; the program still runs the real commands.
@@ -16,6 +22,9 @@ The tests are skipped where Windows PowerShell is not installed.
 """
 
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import pytest
 from identities import win
@@ -173,6 +182,102 @@ def test_a_module_name_that_is_not_plain_is_refused(name):
     result = powershell.run_json("1", 5, modules=[name])
     assert not result.ok
     assert result.reason == powershell.BAD_MODULE_NAME
+
+
+# --- what the listed modules' manifests read ------------------------------
+
+# ``$env:NAME`` or ``${env:NAME}``, in any letter case.
+ENV_USE = re.compile(r"\$\{?env:([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE)
+# Any other variable a manifest reads.
+VARIABLE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\b(?!:)")
+# Variables that cannot carry a path from the parent: the module's own
+# folder and the constants.
+SAFE_VARIABLES = {"psscriptroot", "true", "false", "null"}
+INVENTED = win("D:", "Example", "NotWindows")
+
+
+def listed_modules() -> list[str]:
+    return sorted({name for module in COLLECTORS for name in module.MODULES})
+
+
+def manifest_texts(name: str) -> dict[str, str]:
+    """Each manifest file in module ``name``'s folder, as text."""
+    folder = powershell.powershell_home() / "Modules" / name
+    texts = {}
+    for path in sorted(Path(folder).glob("*.psd1")):
+        data = path.read_bytes()
+        # A byte-order mark, then UTF-8; without either, Windows
+        # PowerShell reads a file in the ANSI code page.
+        if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            texts[path.name] = data.decode("utf-16")
+        else:
+            try:
+                texts[path.name] = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                texts[path.name] = data.decode("cp1252", "replace")
+    return texts
+
+
+def env_uses() -> dict[tuple[str, str], str]:
+    """``(module, file) -> name`` for every environment variable used."""
+    found = {}
+    for name in listed_modules():
+        for file, text in manifest_texts(name).items():
+            for used in ENV_USE.findall(text):
+                found[(name, used)] = file
+    return found
+
+
+def inherited(parent_extra: dict[str, str] | None = None) -> list[str]:
+    """Each environment variable a manifest uses that the child inherits.
+
+    The child environment is made the way the program makes it, from a
+    parent that gives every used name an invented value; a name whose
+    value in the child is not the Windows folder that Windows reports is
+    named with its module.
+    """
+    uses = env_uses()
+    parent = {used: INVENTED for _, used in uses}
+    parent.update(parent_extra or {})
+    home = powershell.powershell_home()
+    env = powershell.child_environment(home, parent)
+    upper = {key.upper(): value for key, value in env.items()}
+    windows = powershell.windows_folder()
+    wrong = []
+    for (module, used), file in sorted(uses.items()):
+        if upper.get(used.upper()) != windows:
+            wrong.append(f"{module} ({file}) uses $env:{used}, inherited")
+    return wrong
+
+
+def test_every_listed_module_has_a_manifest():
+    for name in listed_modules():
+        assert manifest_texts(name), name
+
+
+def test_the_manifests_use_windir_which_is_why_this_check_exists():
+    assert ("Storage", "windir") in env_uses()
+
+
+def test_no_environment_variable_a_manifest_uses_is_inherited():
+    assert inherited() == []
+
+
+def test_the_manifest_check_names_an_inherited_variable(monkeypatch):
+    monkeypatch.setattr(powershell, "WINDOWS_FOLDER_SETTINGS", ("SystemRoot",))
+    assert inherited() == [
+        "Storage (Storage.psd1) uses $env:windir, inherited"
+    ]
+
+
+def test_the_manifests_read_no_other_variable():
+    other = []
+    for name in listed_modules():
+        for file, text in manifest_texts(name).items():
+            for used in VARIABLE.findall(text):
+                if used.lower() not in SAFE_VARIABLES | {"env"}:
+                    other.append(f"{name} ({file}) uses ${used}")
+    assert other == []
 
 
 # --- the class check -----------------------------------------------------

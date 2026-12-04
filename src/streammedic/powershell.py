@@ -26,7 +26,10 @@ PowerShell gets an environment made for it: the parent's copy without
 any setting that tells PowerShell where to look for modules or write its
 module cache, and a module path holding only the modules folder of the
 PowerShell home that Windows reports. A module folder on a share, set by
-a work PC's policy or a user, is never searched during a scan.
+a work PC's policy or a user, is never searched during a scan. The
+settings that name the Windows folder (``windir`` and ``SystemRoot``),
+which Windows' own module manifests build paths from, are set from the
+Windows folder that Windows reports, never passed on from the parent.
 """
 
 from __future__ import annotations
@@ -104,6 +107,11 @@ _MODULE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*")
 # cache is not pointed at NUL: measured, that made the scan about 2.7
 # seconds slower.
 _MODULE_SETTINGS = ("PSMODULEPATH", "PSMODULEANALYSISCACHEPATH")
+# The settings that name the Windows folder. The child gets each one, in
+# this spelling, from the folder Windows reports and never the parent's
+# value in any letter case; without that folder it gets neither. Windows'
+# Storage manifest builds the path of a file it loads from ``windir``.
+WINDOWS_FOLDER_SETTINGS = ("SystemRoot", "windir")
 # A drive letter, a colon and a back slash: the only system folder used.
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:\\")
 _MAX_PATH = 260
@@ -186,6 +194,31 @@ def windows_system_folder() -> str | None:
 system_folder = windows_system_folder
 
 
+def windows_windows_folder() -> str | None:
+    """The Windows folder, as Windows itself reports it, or None.
+
+    ``GetSystemWindowsDirectoryW`` gives the shared Windows folder (not a
+    per-user one on a terminal server), from Windows, not from an
+    environment variable. Only a folder on a drive letter is returned.
+    """
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(_MAX_PATH)
+    kernel32 = ctypes.windll.kernel32
+    length = kernel32.GetSystemWindowsDirectoryW(buffer, _MAX_PATH)
+    if length <= 0 or length >= _MAX_PATH:
+        return None
+    if not _DRIVE_PATH.match(buffer.value):
+        return None
+    return buffer.value
+
+
+# Looked up through the module, so tests can stand in for Windows.
+windows_folder = windows_windows_folder
+
+
 def powershell_home() -> Path | None:
     """The Windows PowerShell folder under the system folder, or None.
 
@@ -210,17 +243,27 @@ def child_environment(
     """The environment PowerShell from ``home`` is started with.
 
     A copy of ``parent`` (this process's environment by default) without
-    the module settings, and a module path of ``home``'s modules folder
-    only. Windows PowerShell itself adds the Program Files modules
-    folder, which Windows reports, not the environment.
+    the module settings and the Windows folder settings, a module path of
+    ``home``'s modules folder only, and the Windows folder settings from
+    the folder Windows reports. Windows PowerShell itself adds the
+    Program Files modules folder, which Windows reports, not the
+    environment.
     """
     source = os.environ if parent is None else parent
+    dropped = {
+        *_MODULE_SETTINGS,
+        *(n.upper() for n in WINDOWS_FOLDER_SETTINGS),
+    }
     env = {
         name: value
         for name, value in source.items()
-        if name.upper() not in _MODULE_SETTINGS
+        if name.upper() not in dropped
     }
     env["PSModulePath"] = str(home / _MODULES)
+    folder = windows_folder()
+    if folder:
+        for name in WINDOWS_FOLDER_SETTINGS:
+            env[name] = folder
     return env
 
 

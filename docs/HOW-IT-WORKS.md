@@ -176,7 +176,11 @@ checks), `switch.py`, `verdictlight.py`, `workingmark.py` (the pencil loop) and
   and passed the 30-second limit). A command whose module is not on its list
   fails with "command not found" and the check says it could not be done.
   `tests/test_module_lists.py` checks each list against the commands its
-  script really uses.
+  script really uses. Windows' own Storage manifest builds the path of a file
+  it loads from the `windir` setting, so the child's `windir` and
+  `SystemRoot` are set from the Windows folder that Windows reports, never
+  taken from the parent; the same test fails for any environment variable a
+  listed module's manifest reads that the child would inherit.
 - `children.py` starts each PowerShell process and owns it until it is
   confirmed ended, with a limit on how much output is read. `containment.py`
   puts the program in a Windows job object at start, so its children end with

@@ -221,6 +221,45 @@ def test_the_parents_module_cache_setting_is_not_passed_on(monkeypatch):
     assert SHARE_MODULES not in cache
 
 
+# Invented: a Windows folder a parent might point the child at.
+INVENTED_WINDOWS = os.path.join("D:" + os.sep, "Example", "NotWindows")
+FAKE_WINDOWS = os.path.dirname(FAKE_SYSTEM)
+
+
+@pytest.mark.parametrize(
+    "spellings",
+    [
+        ("windir", "SystemRoot"),
+        ("WINDIR", "SYSTEMROOT"),
+        ("WinDir", "systemroot"),
+    ],
+    ids=["usual", "capitals", "mixed"],
+)
+def test_the_windows_folder_settings_come_from_windows(monkeypatch, spellings):
+    # Review R3-1: Windows' Storage manifest builds a path from windir.
+    monkeypatch.setattr(
+        powershell, "windows_folder", lambda: FAKE_WINDOWS, raising=False
+    )
+    parent = {name: INVENTED_WINDOWS for name in spellings}
+    parent["STREAMMEDIC_EXAMPLE_SETTING"] = "kept"
+    env = powershell.child_environment(Path(FAKE_SYSTEM), parent)
+    for name in ("windir", "SystemRoot"):
+        given = [k for k in env if k.upper() == name.upper()]
+        assert given == [name], given
+        assert env[name] == FAKE_WINDOWS
+    assert INVENTED_WINDOWS not in env.values()
+    assert env["STREAMMEDIC_EXAMPLE_SETTING"] == "kept"
+
+
+def test_no_windows_folder_means_no_inherited_windows_folder(monkeypatch):
+    monkeypatch.setattr(
+        powershell, "windows_folder", lambda: None, raising=False
+    )
+    parent = {"windir": INVENTED_WINDOWS, "SystemRoot": INVENTED_WINDOWS}
+    env = powershell.child_environment(Path(FAKE_SYSTEM), parent)
+    assert INVENTED_WINDOWS not in env.values()
+
+
 def test_the_rest_of_the_environment_is_kept(monkeypatch):
     # PowerShell needs SystemRoot, TEMP and the like to start at all.
     monkeypatch.setenv("STREAMMEDIC_EXAMPLE_SETTING", "kept")
