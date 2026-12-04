@@ -77,8 +77,10 @@ option; when anything is hidden, the output ends with
 
 A grouped finding is judged by its most recent event and keeps its 30-day
 wording, so with "Hide personal details" on, a recent group can count older
-members too. The time of the scan is read once when it starts and is not
-stored; nothing is written anywhere.
+members too. The time of the scan is read once when it starts and is kept in
+memory only; it is not stored. The program itself writes no file; Windows
+PowerShell, which it uses to read, may update a cache of its own (see
+[The PowerShell cache](PRIVACY.md#the-powershell-cache)).
 
 ## How it is built
 

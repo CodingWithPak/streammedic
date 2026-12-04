@@ -15,6 +15,7 @@ from test_documentation_paths import ROOT
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 PRIVACY = (ROOT / "docs" / "PRIVACY.md").read_text(encoding="utf-8")
 TODO = (ROOT / "TODO.md").read_text(encoding="utf-8")
+HOW = (ROOT / "docs" / "HOW-IT-WORKS.md").read_text(encoding="utf-8")
 
 
 def flat(text):
@@ -42,11 +43,13 @@ def test_no_document_says_flatly_that_the_program_changes_or_stores_nothing():
         r"\bIt changes nothing on the PC",
         r"\bIt stores nothing\b",
         r"\bNothing written during a scan",
+        r"\b[Nn]othing is written anywhere",
     )
     for name, text in (
         ("README.md", README),
         ("docs/PRIVACY.md", PRIVACY),
         ("TODO.md", TODO),
+        ("docs/HOW-IT-WORKS.md", HOW),
     ):
         for pattern in flat_claims:
             assert not re.search(pattern, flat(text)), (name, pattern)
