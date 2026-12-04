@@ -11,6 +11,12 @@ from typing import TextIO
 from pchealth import children, containment, running, scan, textview
 from pchealth.messages import SCAN_CANCELLED, USAGE
 
+# The exit code when text or usage was asked for but there is nowhere to
+# write it: the windowed built program started from a terminal without
+# redirection has no standard output (Python sets it to None). Nothing is
+# scanned and nothing is written.
+NO_OUTPUT_EXIT = 3
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pchealth", add_help=False)
@@ -37,11 +43,16 @@ def main(
     """Run the command line; return the exit code.
 
     With no option the window opens (``window`` stands in for it in
-    tests).
+    tests). Text or usage with no output stream returns
+    ``NO_OUTPUT_EXIT``.
     """
-    out = out or sys.stdout
+    if out is None:
+        out = sys.stdout
     args = _parser().parse_args(argv)
     text_only = args.show_identifying or args.show_all
+    wants_text = args.help or args.text or text_only
+    if wants_text and out is None:
+        return NO_OUTPUT_EXIT
     if args.help or (text_only and not args.text):
         out.write(USAGE + "\n")
         return 0

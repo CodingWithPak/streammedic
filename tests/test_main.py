@@ -103,3 +103,43 @@ def test_interrupt_cancels_and_exits_130(monkeypatch):
     monkeypatch.setattr(scan, "collect_all", interrupted)
     code, text = run(["--text"], test_scan.fake_checks())
     assert code == 130 and "cancel" in text.lower()
+
+
+# --- no output stream ----------------------------------------------------
+# The built program is windowed. Started from a terminal with no
+# redirection, Python gives it no standard output or error: both are None.
+
+
+def test_text_with_no_standard_output_exits_without_scanning(monkeypatch):
+    monkeypatch.setattr(sys, "stdout", None)
+    for argv in (["--text"], ["--help"], ["--show-all"]):
+        code = entry.main(argv, checks=boom_checks())
+        assert code == entry.NO_OUTPUT_EXIT, argv
+
+
+def test_the_window_still_opens_with_no_standard_output(monkeypatch):
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    assert entry.main([], checks=boom_checks(), window=lambda: 0) == 0
+
+
+def test_text_works_as_before_with_no_standard_error(monkeypatch):
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "stderr", None)
+    assert entry.main(["--text"], checks=test_scan.fake_checks()) == 0
+    assert "4 of 4 checks ran" in out.getvalue()
+
+
+def test_an_unknown_option_with_no_streams_exits_with_the_usage_code(
+    monkeypatch,
+):
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    with pytest.raises(SystemExit) as stop:
+        entry.main(["--nope"])
+    assert stop.value.code == 2
+
+
+def test_the_no_output_code_is_none_of_the_other_exit_codes():
+    assert entry.NO_OUTPUT_EXIT not in (0, 1, 2, 130)

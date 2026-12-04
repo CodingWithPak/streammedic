@@ -22,6 +22,7 @@ import pytest
 import build_program as bp
 from buildtools import homescan, notices, qtslim
 from pchealth import release_facts
+from pchealth.__main__ import NO_OUTPUT_EXIT
 from test_running import mutex_exists
 from test_start_route import ROOT, clean_env
 
@@ -137,6 +138,39 @@ def test_the_slim_program_runs_the_four_checks_in_text_mode(built):
     assert "4 of 4 checks ran" in done.stdout, done.stdout[:800]
     for check in ("Crashes", "Services", "Devices", "Disk and memory"):
         assert check in done.stdout, check
+
+
+def no_streams() -> subprocess.STARTUPINFO:
+    """Start-up information that gives a child no standard streams.
+
+    ``STARTF_USESTDHANDLES`` with all three handles left empty (NULL), and
+    no handles inherited (``close_fds``, the default), is what a windowed
+    program gets when it is started from a terminal without redirection:
+    Python inside it then sets ``sys.stdout`` and ``sys.stderr`` to None.
+    """
+    info = subprocess.STARTUPINFO()
+    info.dwFlags = subprocess.STARTF_USESTDHANDLES
+    info.hStdInput = info.hStdOutput = info.hStdError = None
+    return info
+
+
+def test_text_mode_with_no_streams_exits_with_its_own_code(built):
+    # DETACHED_PROCESS: no console either. A crash would show an error
+    # box and never exit, so the time limit turns it into a failure.
+    child = subprocess.Popen(
+        [str(built), "--text"],
+        cwd=built.parent,
+        env=clean_env(),
+        startupinfo=no_streams(),
+        creationflags=subprocess.DETACHED_PROCESS,
+        close_fds=True,
+    )
+    try:
+        assert child.wait(timeout=TEXT_LIMIT) == NO_OUTPUT_EXIT
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=10)
 
 
 # --- notices --------------------------------------------------------------
