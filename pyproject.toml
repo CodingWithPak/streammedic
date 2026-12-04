@@ -16,7 +16,8 @@ classifiers = [
 dependencies = ["PySide6>=6.8,<7"]
 
 [project.optional-dependencies]
-dev = ["pytest", "flake8", "black", "pyinstaller"]
+dev = ["pytest", "flake8", "black", "pyinstaller", "pyyaml"]
+build = ["pyinstaller"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

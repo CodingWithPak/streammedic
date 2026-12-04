@@ -1,0 +1,53 @@
+name: CI
+
+# Runs the tests and the linters on every push and every pull request.
+# Nothing here uses a secret, and no step prints the environment.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test and lint
+    # A named image, not windows-latest, so a change of the default image
+    # cannot alter Python or the tools without a commit here.
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The pinned files in requirements/ were generated with Python 3.13;
+      # a test keeps this version and those files in step.
+      - name: Set up Python 3.13.6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.6"
+
+      - name: Create the virtual environment
+        run: python -m venv .venv
+
+      - name: Install the pinned packages
+        run: .venv\Scripts\python.exe -m pip install --require-hashes -r requirements\dev.txt
+
+      # The program itself, without fetching anything: its packages came
+      # from the pinned file above, and setuptools is one of them.
+      - name: Install the program
+        run: .venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+
+      - name: Run the tests
+        run: .venv\Scripts\python.exe -m pytest
+
+      - name: Check the code with flake8
+        run: .venv\Scripts\python.exe -m flake8
+
+      - name: Check the formatting with black
+        run: .venv\Scripts\python.exe -m black --check .
