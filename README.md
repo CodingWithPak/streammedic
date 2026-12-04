@@ -25,7 +25,7 @@ StreamMedic is built for people who stream. With "Hide personal details" on, whi
 | Check | What it looks at |
 |---|---|
 | Crashes | Blue screens, unexpected shutdowns, and programs that crashed or stopped responding, in the last 30 days |
-| Services that keep stopping | Windows services that failed again and again, in the last 30 days |
+| Services that keep stopping | Windows services that crashed, failed to start, or reported an error and stopped, again and again, in the last 30 days |
 | Devices with driver problems | Devices that Windows reports as not working |
 | Disk and memory | Disk health, free space on each drive, memory in use, and low-memory events |
 

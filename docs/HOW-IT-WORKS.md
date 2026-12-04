@@ -12,7 +12,7 @@ Four checks, each read-only and run as a normal user:
 | Check | What it looks at | Looks back |
 |---|---|---|
 | Crashes | Blue screens, unexpected shutdowns, application crashes and hangs (System and Application event logs) | 30 days |
-| Services that keep stopping | Windows services that failed repeatedly (System event log) | 30 days |
+| Services that keep stopping | Windows services that crashed, failed to start, or reported an error and stopped, repeatedly (System event log) | 30 days |
 | Devices with driver problems | Present devices whose status is not "working" | now |
 | Disk and memory | Disk health, free space per drive, memory in use, low-memory events | now, and 30 days for events |
 
@@ -37,6 +37,41 @@ of the same kind are separate incidents however close together, so a PC that
 resets three times during start-up has three unexpected shutdowns. A service
 that times out logs 7009 and then 7000 for one failed start; a 7009 and a 7000
 for the same service within 60 seconds count as one failure.
+
+What the services check says. Windows records three kinds of service stop, and
+the kind is decided from the event number in one place
+(`src/streammedic/rules/services.py`, `record_kind`): it crashed (7031, 7034, "terminated
+unexpectedly"), it did not start (7000, and 7009 for a timeout), or it reported
+an error and stopped (7023 with a Windows error, 7024 with a code of the
+service's own). A finding's level counts all of one service's incidents
+together, whatever their kinds: a Warning at 3 and a Problem at 8 in 30 days.
+Its words say which kinds Windows recorded: "keeps crashing", "keeps failing to
+start", "keeps reporting an error and stopping", or "keeps stopping" with a
+count of each kind when they are mixed. The step "reinstall that software" is
+not offered for a service on the fixed list of Windows services.
+
+The exemption table. A record that is known to be harmless is not an incident:
+it is not counted, not shown and does not change the light. The table has one
+home, `src/streammedic/serviceexemptions.py`; each row is one Windows service
+(spelled as in the fixed list in `servicenames.py`), event 7023 and one Windows
+error code. The code is read only from a whole, uncut value written as Windows
+writes it (`%%50`); the HRESULT form of a Win32 error (`%%2147942450`, that is
+0x80070032) is read as that Win32 code (50); anything else is never exempt.
+Event 7024 is never exempt, because its code belongs to the service. Today
+there is one row: Downloaded Maps Manager, code 50 ("The request is not
+supported"), seen two minutes after each boot on a PC without the Maps app and
+on a clean Windows Sandbox. A row is added only with a real record as its
+evidence, written in a comment above it; `tests/test_false_alarms.py` fails for
+a row without an evidence comment, for a service that is not on the list of
+Windows services and for any event other than 7023.
+
+Crashed programs that are part of Windows. The crashes collector says whether
+a program ran from the Windows folder, System32 or SysWOW64 (an exact folder
+comparison made inside PowerShell; the path never leaves it). Such a program is
+described as part of Windows, unless its name is a tool's (`cmd.exe`, for
+example, which other programs start). With hiding on, it is named only when it
+is on the fixed list of components (`cleanmgr.exe` is); otherwise the finding
+says "A part of Windows keeps crashing".
 
 Every query reads a limited number of entries (see "Limits"). Critical System
 events and application events are read separately, so a busy Application log

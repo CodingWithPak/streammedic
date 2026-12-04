@@ -109,6 +109,16 @@ point:
 - **A drive just under a level's edge shows the edge figure**: one byte under 5% free reads
   "5% free" at the problem level, and a drive at exactly 5% reads "5% free" at the warning
   level. The level is decided on the exact value. Open question: say "just under 5% free".
+- **Service exemptions are few and need evidence.** The table in
+  `src/streammedic/serviceexemptions.py` has one row (Downloaded Maps Manager, event 7023,
+  code 50). Other harmless self-reported stops still count toward a Warning at 3 and a
+  Problem at 8 until a row is added with a real record as its evidence.
+- **The exemption table and the service list match English display names only.** On a
+  Windows shown in another language, Downloaded Maps Manager has another name and is not
+  exempt.
+- **A clean Windows Sandbox shows one Services warning**: `luafv` fails to start three
+  times (a driver Sandbox blocks, 7000 with `%%1275`); it is a true record, and 7000 is
+  never exempt.
 
 ## Declined
 
