@@ -162,9 +162,8 @@ file stayed empty.
 What was tried. From a source checkout, `python -m streammedic --text > file` wrote the text
 and exited with code 0. The installed program was run in Windows Sandbox with its output
 redirected to a file (exit code 0) and without (exit code 3). The `Start-Process` lines
-above were run only with a windowed Python program in place of the installed program
-(it waited, wrote the file and exited with code 0); they have not been run on the
-installed program itself.
+above were run on the installed program in Windows Sandbox, as written: they printed 0
+and the log held the report.
 
 ## Remove it
 
@@ -233,9 +232,9 @@ flowchart LR
     build --> installer["build_installer.py:<br/>installer"]
 ```
 
-A workflow in `.github/workflows` is set to run the tests on each change, and to build the
-installer and make a draft release from a tag, on GitHub's own machines. It has not run
-yet, because the repository is not on GitHub yet.
+Workflows in `.github/workflows` run the tests on each change, and build the installer and
+make a draft release from a version tag, on GitHub's own machines. The steps of a release
+are in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Documentation
 
