@@ -99,8 +99,16 @@ SERVICE_PROPS = {
 }
 
 
-def service_failure(name="Example Service", day=10, hour=10, event_id=7031):
-    whole = [p.strip(" 	") for p in SERVICE_PROPS[event_id](name)]
+def service_failure(
+    name="Example Service", day=10, hour=10, event_id=7031, detail=None
+):
+    """A service record; ``detail`` replaces the second property (the
+    Windows error for 7023, the service's own code for 7024)."""
+    props = SERVICE_PROPS[event_id](name)
+    if detail is not None:
+        assert props[0] == name, "detail is the second property"
+        props = [name, detail]
+    whole = [p.strip(" 	") for p in props]
     return {
         "time": stamp(day, hour),
         "id": event_id,

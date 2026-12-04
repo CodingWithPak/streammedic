@@ -73,8 +73,20 @@ LISTED_SERVICES = (
     "Downloaded Maps Manager",
     "Function Discovery Resource Publication",
     "Print Spooler",
+    "Update Orchestrator Service",
 )
-LISTED_PROGRAMS = ("svchost.exe", "python.exe", "ffmpeg.exe", "chrome.exe")
+LISTED_PROGRAMS = (
+    "svchost.exe",
+    "python.exe",
+    "ffmpeg.exe",
+    "chrome.exe",
+    "cleanmgr.exe",
+)
+# The second property of a 7023 or 7024 record: the error as Windows
+# writes it. The forms of code 50 that the exemption table accepts stay
+# as they are in the mirror; any other text becomes an invented one.
+EXEMPT_FORMS = ("%%50", "%%2147942450")
+DETAILS = EXEMPT_FORMS + ("50", "%%5", "%%50x", "", "%%1115")
 
 
 def hostile_text(rng: random.Random) -> str:
@@ -126,10 +138,18 @@ def service_case(rng):
     hostile, mirror = [], []
     for name, clean in _names(rng, LISTED_SERVICES, _unknown_service):
         for _ in range(rng.choice((1, 3, 4, 8, 9))):
-            day, event = rng.randint(1, 19), rng.choice((7031, 7034, 7009))
-            hostile.append(service_failure(name, day, event_id=event))
-            mirror.append(service_failure(clean, day, event_id=event))
+            day, event = rng.randint(1, 19), rng.choice(SERVICE_EVENTS)
+            detail = clean_detail = None
+            if event in (7023, 7024):
+                detail = rng.choice(DETAILS + (hostile_text(rng),))
+                exempt_form = detail in EXEMPT_FORMS
+                clean_detail = detail if exempt_form else f"{MARK} code"
+            hostile.append(service_failure(name, day, 10, event, detail))
+            mirror.append(service_failure(clean, day, 10, event, clean_detail))
     return {"services": hostile}, {"services": mirror}
+
+
+SERVICE_EVENTS = (7031, 7034, 7009, 7000, 7023, 7024)
 
 
 def crash_case(rng):
@@ -139,11 +159,13 @@ def crash_case(rng):
         path = BACK.join(["D:", "Demo", "svchost.exe"])
         pairs.append((path, path))
     for name, clean in pairs:
+        # Whether the collector found the program in Windows' own folders.
+        place = rng.choice(({"system": True}, {"system": False}, {}))
         for _ in range(rng.choice((1, 5, 6))):
             day = rng.randint(1, 19)
             make = rng.choice((app_crash, app_hang))
-            hostile.append(make(name, day))
-            mirror.append(make(clean, day))
+            hostile.append({**make(name, day), **place})
+            mirror.append({**make(clean, day), **place})
     return {"crashes": hostile}, {"crashes": mirror}
 
 
