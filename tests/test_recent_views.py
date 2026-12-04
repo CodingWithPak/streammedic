@@ -421,7 +421,7 @@ def test_the_window_headline_matches_the_text_verdict(qapp, make):
     window, _ = make(finished)
     shown = (
         f"Verdict: {verdict.light_word(window.light.lit())}. "
-        f"{window.sentence.text()} {window.subline.text()}."
+        f"{window.sentence.text()} {window.subline.text()}"
     )
     assert shown == printed(finished).splitlines()[0]
     assert "Nothing new" in shown and window.light.lit() is Light.RED

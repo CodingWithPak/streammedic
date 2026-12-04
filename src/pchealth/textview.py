@@ -25,6 +25,9 @@ from pchealth.model import (
 
 _INDENT = "  "
 HIDING_FAILED = f"{verdict.HIDE_FAILED} {messages.HIDE_FAILED_HINT}"
+# With hiding off nothing was being hidden, so the sentence says only
+# that the scan could not finish, as the window does.
+SHOWING_FAILED = f"{verdict.FAILED} {verdict.FAILED_LINE}"
 
 
 def sanitize(text: str) -> str:
@@ -81,7 +84,7 @@ def _render(report: ShownReport) -> str:
     words = verdict.of_report(report)
     lines = [
         f"Verdict: {verdict.light_word(words.lamp)}. "
-        f"{words.sentence} {words.line}."
+        f"{words.sentence} {words.line}"
     ]
     for result in listing.ordered(report.results):
         lines.append("")
@@ -102,11 +105,16 @@ def render_report(report: Report) -> str:
 
 
 def print_report(report: Report, write: Callable[[str], object]) -> int:
-    """Write the report with ``write``; fail closed if hiding fails."""
+    """Write the report with ``write``; fail closed if building fails.
+
+    The failure sentence names hiding only when hiding was on; anything
+    that does not say it was off is treated as on.
+    """
     try:
         text = render_report(report)
     except Exception:  # noqa: BLE001 - show nothing rather than leak
-        write(HIDING_FAILED + "\n")
+        showing = getattr(report, "hidden", True) is False
+        write((SHOWING_FAILED if showing else HIDING_FAILED) + "\n")
         return 1
     write(text)
     return 0

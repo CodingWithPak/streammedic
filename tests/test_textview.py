@@ -156,3 +156,30 @@ def test_a_hiding_failure_shows_nothing_identifying(monkeypatch):
     code = textview.print_report(identifying_report(), out.append)
     assert code == 1
     assert "EXAMPLE-PC" not in "".join(out) and "samsm" not in "".join(out)
+
+
+def broken_render(monkeypatch):
+    def broken(report):
+        raise RuntimeError("EXAMPLE-PC")
+
+    monkeypatch.setattr(textview, "_render", broken)
+
+
+def test_a_failure_with_hiding_off_does_not_claim_hiding_failed(monkeypatch):
+    broken_render(monkeypatch)
+    out = []
+    code = textview.print_report(identifying_report(hidden=False), out.append)
+    text = "".join(out)
+    assert code == 1
+    assert text == f"{verdict.FAILED} {verdict.FAILED_LINE}\n"
+    assert "hidden" not in text and "--show-identifying" not in text
+
+
+def test_a_failure_with_hiding_on_keeps_the_hiding_sentence(monkeypatch):
+    broken_render(monkeypatch)
+    out = []
+    textview.print_report(identifying_report(hidden=True), out.append)
+    assert "".join(out) == (
+        "Personal details could not be hidden, so nothing is shown. "
+        "Run again, or use --show-identifying on a private screen.\n"
+    )

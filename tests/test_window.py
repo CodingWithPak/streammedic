@@ -56,7 +56,7 @@ def test_healthy_says_so_with_four_quiet_lines(qapp, make):
     window, _ = make(h.healthy())
     settle(qapp, window)
     assert window.sentence.text() == "This PC looks healthy."
-    assert window.subline.text() == "4 of 4 checks ran"
+    assert window.subline.text() == "4 of 4 checks ran."
     assert window.light.lit() is Light.GREEN
     assert window.checks.rows() == []
     shown = h.texts(window)
@@ -70,7 +70,7 @@ def test_problems_found_lists_worst_first_under_check_names(qapp, make):
     window, _ = make(h.two_problems())
     settle(qapp, window)
     assert window.sentence.text() == "Two things need attention."
-    assert window.subline.text() == "4 of 4 checks ran"
+    assert window.subline.text() == "4 of 4 checks ran."
     assert window.light.lit() is Light.RED
     names = [band.result_name for band in window.checks.bands]
     assert names[:2] == ["Services", "Devices"]  # bad, then warning
@@ -110,7 +110,7 @@ def test_every_check_could_not_run(qapp, make):
     window, _ = make(h.all_could_not())
     settle(qapp, window)
     assert window.sentence.text() == verdict.NOTHING_CHECKED
-    assert window.subline.text() == "0 of 4 checks ran"
+    assert window.subline.text() == "0 of 4 checks ran."
     assert window.light.lit() is None
     shown = h.texts(window)
     for name in h.NAMES:
@@ -134,7 +134,7 @@ def test_one_check_that_could_not_run_says_why_but_is_not_a_failure(
     window, _ = make(mixed)
     settle(qapp, window)
     assert window.sentence.text() == verdict.CLEAN_SO_FAR
-    assert window.subline.text() == "1 of 2 checks ran"
+    assert window.subline.text() == "1 of 2 checks ran."
     assert "Could not check. Access was denied" not in h.texts(window)
     window.switch.click()
     assert "Could not check. Access was denied" in h.texts(window)

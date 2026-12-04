@@ -51,7 +51,7 @@ def light_word(lamp: Light | None) -> str:
 
 
 def _checks_line(report: Report) -> str:
-    return f"{report.checks_ran} of {report.checks_total} checks ran"
+    return f"{report.checks_ran} of {report.checks_total} checks ran."
 
 
 def hidden_phrase(dropped: int, problems: int) -> str:

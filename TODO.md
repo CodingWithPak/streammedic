@@ -66,15 +66,11 @@ unknown:
 
 ## Small things seen and left
 
-- In the window the line "4 of 4 checks ran" has no full stop; text mode has one.
 - Step numbers sit slightly above their step text.
 - Free space reads "3% free (about 30 GB)" with hiding on and "3.0% free (30 GB of 1000
   GB)" with it off.
 - With names shown, a lower-case program name can start a sentence ("garage-racer.exe
   crashed ...").
-- When building the text fails, text mode says personal details could not be hidden even
-  with `--show-identifying`; the window says "The scan could not finish." when hiding is
-  off.
 
 ## Shape: where a change would touch several places
 

@@ -104,7 +104,7 @@ def window_details(qapp, finished, hidden):
         if not hidden:
             window.switch.click()
         h.open_all(window)
-        sentence = f"{window.sentence.text()} {window.subline.text()}."
+        sentence = f"{window.sentence.text()} {window.subline.text()}"
         findings = []
         for row in window.checks.rows():
             labels = row.findChildren(QLabel)

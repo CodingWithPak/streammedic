@@ -15,7 +15,7 @@ def report(*results):
 def test_healthy_when_every_check_ran_and_found_nothing():
     words = verdict.of_report(report(*[h.result(n) for n in h.NAMES]))
     assert words.sentence == "This PC looks healthy."
-    assert words.line == "4 of 4 checks ran"
+    assert words.line == "4 of 4 checks ran."
     assert words.lamp is Light.GREEN
 
 
@@ -32,7 +32,7 @@ def test_a_partly_checked_clean_pc_is_not_called_healthy():
         report(h.result("A"), h.result("B", reason="no"))
     )
     assert words.sentence != verdict.HEALTHY
-    assert words.line == "1 of 2 checks ran"
+    assert words.line == "1 of 2 checks ran."
 
 
 @pytest.mark.parametrize(
