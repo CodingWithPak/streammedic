@@ -44,12 +44,14 @@ cannot push a blue screen out of view. When a query reaches its limit, the check
 adds a note that it may have missed some entries.
 
 How figures are rounded. A warning or a problem is decided on the exact whole
-numbers Windows gives (bytes, kilobytes), never on a shown figure. Each shown
-figure is then worked out once, with whole numbers only, to the nearest tenth
-of its unit, and a tie rounds up (2.45 gives 2.5). With "Hide personal details"
-off, free space shows that tenth (`2.5% free`, `18.5 GB`); with it on, and for
-memory in use, the tenth is rounded to a whole number the same way (`3% free`,
-`about 19 GB`), so the two forms never disagree.
+numbers Windows gives (bytes, kilobytes), never on a shown figure. Every shown
+figure is rounded once, from the exact value, to the precision it is shown at,
+with whole numbers only, and a tie rounds up. With "Hide personal details" off,
+free space is shown to the nearest tenth (`9.5% free`, `18.5 GB`); with it on,
+and for memory in use, to the nearest whole number (`9% free`, `about 18 GB`).
+Each form is right for its own precision and is not made from the other, so a
+drive with 9.46% free shows `9.5%` with hiding off and `9%` with it on, and
+18.46 GB free shows `18.5 GB` and `about 18 GB`.
 
 ## Recent results and "Show all results"
 

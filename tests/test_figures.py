@@ -2,8 +2,12 @@
 
 Every expected figure here is worked out in the test with ``Decimal``
 and ``ROUND_HALF_UP`` from the raw whole numbers, never by calling the
-program's own rounding. The cases lean on ties: the halves a binary
-float or half-to-even rounding gets wrong.
+program's own rounding. Each form is rounded once, from the exact
+value, to the precision it is shown at: the whole form is not the
+rounding of the one-decimal form (9.46% shows "9.5%" and "9%"). The
+cases lean on ties and on values just under and just over a half unit
+at both precisions: the places a binary float, half-to-even rounding
+or rounding twice gets wrong.
 """
 
 from __future__ import annotations
@@ -39,11 +43,10 @@ def half_up(value: Decimal, step: Decimal) -> Decimal:
 def expected(part: int, whole: int, unit: int = 1) -> tuple[str, str]:
     """The one-decimal form and the whole form of a figure.
 
-    The whole form is the one-decimal form rounded half up, so the two
-    modes never disagree.
+    Each is the exact value rounded half up once, to its own precision.
     """
-    tenths = half_up(exact(part, whole, unit), TENTH)
-    return str(tenths), str(half_up(tenths, WHOLE))
+    value = exact(part, whole, unit)
+    return str(half_up(value, TENTH)), str(half_up(value, WHOLE))
 
 
 def trim(text: str) -> str:
@@ -105,11 +108,11 @@ def memory_line(total_kb: int, free_kb: int) -> str | None:
             "Drive C: has 9% free (about 19 GB).",
             "Drive C: has 9.3% free (18.5 GB of 200 GB).",
         ),
-        # 18.46 GB shows 18.5 with hiding off, so "about 19" with it on.
+        # 18.46 GB: "18.5 GB" to a tenth, "about 18 GB" to a whole.
         (
             1000 * GIB,
             1846 * GIB // 100,
-            "Drive C: has 2% free (about 19 GB).",
+            "Drive C: has 2% free (about 18 GB).",
             "Drive C: has 1.8% free (18.5 GB of 1000 GB).",
         ),
     ],
@@ -119,10 +122,66 @@ def test_free_space_ties_round_half_up_in_both_modes(size, free, on, off):
     assert lines(size, free) == (on, off)
 
 
+# A drive of 10000 GB, so a whole number of GB free is an exact percent
+# to two places: 945 GB free is exactly 9.45% free.
+@pytest.mark.parametrize(
+    ("free_gb", "percent_on", "percent_off"),
+    [
+        (944, "9", "9.4"),
+        (945, "9", "9.5"),
+        (946, "9", "9.5"),
+        (949, "9", "9.5"),
+        (950, "10", "9.5"),
+        (954, "10", "9.5"),
+        (955, "10", "9.6"),
+    ],
+    ids=["9.44", "9.45", "9.46", "9.49", "9.5", "9.54", "9.55"],
+)
+def test_each_percent_form_is_rounded_once_from_the_exact_value(
+    free_gb, percent_on, percent_off
+):
+    size, free = 10000 * GIB, free_gb * GIB
+    on = f"Drive C: has {percent_on}% free (about {free_gb} GB)."
+    off = f"Drive C: has {percent_off}% free ({free_gb} GB of 10000 GB)."
+    assert drive_lines(size, free) == (on, off)
+    assert lines(size, free) == (on, off)
+
+
+# 18.45 GB is not a whole number of bytes, so it is met from both sides.
+@pytest.mark.parametrize(
+    ("free", "about", "exact_gb"),
+    [
+        (1844 * GIB // 100, "18", "18.4"),
+        (1845 * GIB // 100, "18", "18.4"),
+        (-(-1845 * GIB // 100), "18", "18.5"),
+        (1846 * GIB // 100, "18", "18.5"),
+        (37 * GIB // 2, "19", "18.5"),
+    ],
+    ids=["18.44", "just-under-18.45", "just-over-18.45", "18.46", "18.5"],
+)
+def test_each_size_form_is_rounded_once_from_the_exact_value(
+    free, about, exact_gb
+):
+    size = 1000 * GIB
+    on, off = lines(size, free)
+    assert on.endswith(f"(about {about} GB).")
+    assert off.endswith(f"({exact_gb} GB of 1000 GB).")
+    assert (on, off) == drive_lines(size, free)
+
+
 @pytest.mark.parametrize(
     ("total", "free", "shown"),
-    [(1000, 495, "51"), (1000, 485, "52"), (1000, 95, "91"), (1000, 85, "92")],
-    ids=["50.5", "51.5", "90.5", "91.5"],
+    [
+        (1000, 495, "51"),
+        (1000, 485, "52"),
+        (10000, 956, "90"),
+        (10000, 955, "90"),
+        (10000, 954, "90"),
+        (10000, 951, "90"),
+        (1000, 95, "91"),
+        (1000, 85, "92"),
+    ],
+    ids=["50.5", "51.5", "90.44", "90.45", "90.46", "90.49", "90.5", "91.5"],
 )
 def test_memory_in_use_ties_round_half_up(total, free, shown):
     _, whole = expected(total - free, total, 100)
@@ -172,14 +231,16 @@ def test_both_views_show_the_figure_the_rule_made(qapp):
     [
         (1, 20, "0.1", "0"),  # 0.05 is a tie: up
         (1, 21, "0.0", "0"),
-        (49, 20, "2.5", "3"),  # 2.45 to 2.5, then 3
-        (99, 40, "2.5", "3"),  # 2.475
+        (49, 20, "2.5", "2"),  # 2.45: a tenth up, the whole down
+        (99, 40, "2.5", "2"),  # 2.475
         (489, 200, "2.4", "2"),  # 2.445
+        (473, 50, "9.5", "9"),  # 9.46
+        (19, 2, "9.5", "10"),  # 9.5 is a tie: up
         (0, 7, "0.0", "0"),
         (7, 7, "1.0", "1"),
     ],
 )
-def test_figure_of_rounds_tenths_then_wholes_half_up(
+def test_figure_of_rounds_each_form_once_half_up(
     part, whole, decimal, whole_form
 ):
     figure = figures.figure_of(part, whole)
@@ -197,9 +258,9 @@ def test_figure_of_takes_only_whole_numbers_it_can_show(part, whole):
 
 
 def test_trimmed_drops_only_a_trailing_zero_tenth():
-    assert figures.Figure(5000).trimmed() == "500"
-    assert figures.Figure(185).trimmed() == "18.5"
-    assert figures.Figure(1000).trimmed() == "100"
+    assert figures.figure_of(500, 1).trimmed() == "500"
+    assert figures.figure_of(37, 2).trimmed() == "18.5"
+    assert figures.figure_of(1000, 10).trimmed() == "100"
 
 
 # --- thresholds are decided on the exact value ----------------------------
@@ -237,8 +298,9 @@ def test_just_under_a_free_space_edge_shows_the_edge_figure(percent):
 
     One byte under 10% shows "10% free" and "10.0% free" under the
     warning; one byte under 5% shows "5% free" and "5.0% free" under
-    the problem, as a drive at exactly 5% does under the warning. The
-    wording is kept until the owner rules on it (ticket 45).
+    the problem, as a drive at exactly 5% does under the warning. Each
+    form is rounded once from the exact value, and both round up to the
+    edge. The wording is kept until the owner rules on it (ticket 45).
     """
     size = 1000 * GIB
     on, off = lines(size, size * percent // 100 - 1)

@@ -1,13 +1,13 @@
 """Figures for display: the one place a number is rounded.
 
 A figure starts as a fraction of two whole numbers read from Windows
-(bytes, kilobytes). ``figure_of`` turns it into tenths of its display
-unit once, with integer arithmetic and ties rounded half up, so no
-binary float ever decides a tie. Every form shown comes from those
-tenths: the one-decimal form writes them as they are, and the whole
-form rounds them half up again. The whole form is therefore always the
-rounding of the one-decimal form, so the two never disagree (18.5 GB
-and "about 19 GB"; 2.5% and 3%).
+(bytes, kilobytes), and ``Figure`` keeps that exact fraction. Each form
+shown is rounded once, from the exact fraction, to the precision it is
+shown at, with integer arithmetic and ties rounded half up, so no
+binary float ever decides a tie. The one-decimal form and the whole
+form are each correct for their own precision; neither is made from
+the other, so a value is never rounded twice (9.46% shows "9.5%" and
+"9%", not "10%").
 
 Thresholds are never decided here: a rule compares the raw whole
 numbers, and only then asks for a figure to show.
@@ -30,38 +30,42 @@ def _half_up(numerator: int, denominator: int) -> int:
 
 @dataclass(frozen=True)
 class Figure:
-    """A figure fixed to whole tenths of its display unit."""
+    """The exact figure ``numerator / denominator`` display units.
 
-    tenths: int
+    Takes two whole numbers, a part of at least 0 and a whole above 0.
+    Anything else raises ``ValueError``: a rule checks its figures
+    before it shows them.
+    """
+
+    numerator: int
+    denominator: int
+
+    def __post_init__(self) -> None:
+        for value in (self.numerator, self.denominator):
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError("a figure is made of whole numbers")
+        if self.numerator < 0 or self.denominator <= 0:
+            raise ValueError("a figure needs a part >= 0 and a whole > 0")
 
     def one_decimal(self) -> str:
-        """The exact form, always one decimal: ``2.5``, ``18.0``."""
-        whole, tenth = divmod(self.tenths, _TENTHS)
+        """The exact value to the nearest tenth: ``2.5``, ``18.0``."""
+        tenths = _half_up(self.numerator * _TENTHS, self.denominator)
+        whole, tenth = divmod(tenths, _TENTHS)
         return f"{whole}.{tenth}"
 
     def trimmed(self) -> str:
-        """The exact form without a trailing ``.0``: ``18.5``, ``500``."""
+        """The one-decimal form without a trailing ``.0``: ``18.5``."""
         text = self.one_decimal()
         return text[:-2] if text.endswith(".0") else text
 
     def whole(self) -> int:
-        """The coarse form: the tenths rounded half up to a whole unit."""
-        return _half_up(self.tenths, _TENTHS)
+        """The exact value to the nearest whole unit: 9.46 gives 9."""
+        return _half_up(self.numerator, self.denominator)
 
 
 def figure_of(numerator: int, denominator: int) -> Figure:
-    """The figure ``numerator / denominator`` display units, to tenths.
-
-    Takes two whole numbers, a part of at least 0 and a whole above 0,
-    and rounds half up to the nearest tenth. Anything else raises
-    ``ValueError``: a rule checks its figures before it shows them.
-    """
-    for value in (numerator, denominator):
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise ValueError("a figure is made of whole numbers")
-    if numerator < 0 or denominator <= 0:
-        raise ValueError("a figure needs a part >= 0 and a whole > 0")
-    return Figure(_half_up(numerator * _TENTHS, denominator))
+    """The figure ``numerator / denominator`` display units (see Figure)."""
+    return Figure(numerator, denominator)
 
 
 def percent_of(part: int, whole: int) -> Figure:
