@@ -272,6 +272,9 @@ def main(argv: Sequence[str]) -> int:
         options = parser.parse_args(argv)
     except SystemExit as stop:  # argparse has printed help or a usage line
         return bp.USAGE_ERROR if stop.code else 0
+    # The tools print straight to the console; flushing each of this
+    # script's lines keeps a saved log in the order things happened.
+    sys.stdout.reconfigure(line_buffering=True)
     return build_installer(ROOT, options.dist, options.work)
 
 
