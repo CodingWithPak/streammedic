@@ -79,7 +79,12 @@ def _blue_screens(records):
 @needs_powershell
 def test_review_9_the_split_queries_keep_a_blue_screen_the_single_one_lost():
     runner = run_with(BUSY_LOG)
-    before = powershell.run_json(ORIGINAL_SINGLE_QUERY, 30, runner=runner)
+    before = powershell.run_json(
+        ORIGINAL_SINGLE_QUERY,
+        30,
+        runner=runner,
+        modules=crashes_collector.MODULES,
+    )
     assert before.ok, before.reason
     assert len(before.records) == 200
     assert _blue_screens(before.records) == []

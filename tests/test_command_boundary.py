@@ -11,6 +11,7 @@ tests are skipped where Windows PowerShell is not installed.
 """
 
 import os
+import re
 
 import pytest
 
@@ -104,12 +105,31 @@ def _healthy_disk_stubs():
     )
 
 
+# The start of every script: the prefix, the error handler's ``try`` and
+# the imports of the command's modules.
+_SCRIPT_START = re.compile(
+    re.escape(powershell.PREFIX + "try{")
+    + r"(?:Import-Module -Name \(\$PSHOME\+'\\Modules\\[A-Za-z0-9.]+'\);)*"
+)
+
+
 def run_with(stubs):
-    """A runner that puts ``stubs`` in front of the real script."""
+    """A runner that defines ``stubs`` just before the real command.
+
+    The stubs come after the real script's prefix and its imports, so they
+    run under the same settings as the real command, with module
+    auto-loading off. Defined after the imports, a stub also wins over a
+    module command that is itself a function (PnpDevice, Storage).
+    """
 
     def runner(args, timeout, env=None):
+        script = args[-1]
+        start = _SCRIPT_START.match(script)
+        assert start, "the script does not begin with the prefix"
+        cut = start.end()
+        stubbed = script[:cut] + stubs + script[cut:]
         return powershell.run_process(
-            args[:-1] + [stubs + args[-1]], min(timeout, LIMIT), env=env
+            args[:-1] + [stubbed], min(timeout, LIMIT), env=env
         )
 
     return runner

@@ -13,6 +13,15 @@ with an exit code, so a refused query can never read as an empty,
 healthy answer. "No events found" from the event log is not an error:
 ``Read-Log`` turns it into an empty list.
 
+Module auto-loading is off. Each command names the Windows modules it
+needs, and only those are imported, each by its full path in the modules
+folder of PowerShell's own home (``$PSHOME``). No module folder is
+searched for a command: a module installed elsewhere can neither stand in
+for a Windows command nor make PowerShell analyse every installed module
+first, which took over 20 seconds in each process on a machine with many
+large modules. A command that needs a module it did not name fails with
+"command not found", which ends as "could not check".
+
 PowerShell gets an environment made for it: the parent's copy without
 any setting that tells PowerShell where to look for modules or write its
 module cache, and a module path holding only the modules folder of the
@@ -25,7 +34,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +45,7 @@ __all__ = [
     "ProcessOutput",
     "Runner",
     "cancellable_runner",
+    "import_lines",
     "could_not_check",
     "parse_records",
     "run_json",
@@ -43,12 +53,14 @@ __all__ = [
 ]
 
 # Fixed setup run before every command: UTF-8 output, every error stops
-# the command, no progress bars. ``Read-Log $filter $cap`` reads at most
+# the command, no progress bars, no module loaded unless the command
+# imports it. ``Read-Log $filter $cap`` reads at most
 # ``$cap`` events and returns nothing when the log simply has none.
 PREFIX = (
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
     "$ErrorActionPreference='Stop';"
     "$ProgressPreference='SilentlyContinue';"
+    "$PSModuleAutoLoadingPreference='None';"
     "function Read-Log($f,$n){try{"
     "@(Get-WinEvent -FilterHashtable $f -MaxEvents $n -ErrorAction Stop)"
     "}catch{if($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*')"
@@ -58,24 +70,34 @@ PREFIX = (
 # Exit codes the fixed error handler uses.
 ACCESS_DENIED_EXIT = 5
 QUERY_FAILED_EXIT = 4
+MISSING_COMMAND_EXIT = 6
 
-# Fixed error handler: access refused gives one code, any other error
-# another. Nothing about the error is written out.
+# Fixed error handler: access refused gives one code, a command that
+# PowerShell could not find another, any other error a third. Nothing
+# about the error is written out.
 HANDLER = (
-    "$d=$_.CategoryInfo.Category -eq 'PermissionDenied';$e=$_.Exception;"
+    "$d=$_.CategoryInfo.Category -eq 'PermissionDenied';$c=$false;"
+    "$e=$_.Exception;"
     "while($e){if($e -is [System.UnauthorizedAccessException]){$d=$true};"
-    "$e=$e.InnerException};"
-    f"if($d){{exit {ACCESS_DENIED_EXIT}}};exit {QUERY_FAILED_EXIT}"
+    "if($e -is [System.Management.Automation.CommandNotFoundException])"
+    "{$c=$true};$e=$e.InnerException};"
+    f"if($d){{exit {ACCESS_DENIED_EXIT}}};"
+    f"if($c){{exit {MISSING_COMMAND_EXIT}}};exit {QUERY_FAILED_EXIT}"
 )
 
 ACCESS_DENIED = "Windows refused access to this information for a normal user"
 QUERY_FAILED = "Windows reported an error while reading this information"
+MISSING_COMMAND = "PowerShell could not find a command this check needs"
+BAD_MODULE_NAME = "A module this check names is not a plain module name"
 # The reason a check gives when the scan was cancelled while it ran.
 CANCELLED = "The scan was cancelled"
 
 _RELATIVE_PATH = Path("WindowsPowerShell") / "v1.0"
 _EXECUTABLE = "powershell.exe"
 _MODULES = "Modules"
+# A module is named by its folder under ``$PSHOME\Modules``: letters and
+# digits in parts joined by dots, nothing that could leave that folder.
+_MODULE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*")
 # Settings that steer where PowerShell looks for modules or writes its
 # module cache. The child never gets the parent's value of either; the
 # names are compared in capitals, as Windows ignores case in them. The
@@ -108,9 +130,38 @@ def could_not_check(reason: str) -> PsResult:
     return PsResult(ok=False, records=[], reason=reason)
 
 
-def script_for(command: str) -> str:
-    """The full script run for the constant ``command``."""
-    return PREFIX + "try{" + command + "}catch{" + HANDLER + "}"
+def import_lines(modules: Sequence[str]) -> str:
+    """The import of each module in ``modules``, in order.
+
+    Each module is imported by its full path in the modules folder of
+    PowerShell's own home, so no module path is searched. A name that is
+    not a plain module name raises ``ValueError``.
+    """
+    for name in modules:
+        if not (isinstance(name, str) and _MODULE_NAME.fullmatch(name)):
+            raise ValueError(f"not a plain module name: {name!r}")
+    return "".join(
+        f"Import-Module -Name ($PSHOME+'\\{_MODULES}\\{name}');"
+        for name in modules
+    )
+
+
+def script_for(command: str, modules: Sequence[str]) -> str:
+    """The full script run for the constant ``command``.
+
+    ``modules`` are the Windows modules the command needs; they are
+    imported inside the error handler, so a failed import is "could not
+    check" like any other error.
+    """
+    return (
+        PREFIX
+        + "try{"
+        + import_lines(modules)
+        + command
+        + "}catch{"
+        + HANDLER
+        + "}"
+    )
 
 
 def windows_system_folder() -> str | None:
@@ -213,9 +264,21 @@ def parse_records(stdout: bytes) -> PsResult:
 
 
 def run_json(
-    command: str, timeout: float, runner: Runner | None = None
+    command: str,
+    timeout: float,
+    runner: Runner | None = None,
+    *,
+    modules: Sequence[str],
 ) -> PsResult:
-    """Run the constant ``command`` and return its parsed records."""
+    """Run the constant ``command`` and return its parsed records.
+
+    ``modules`` names every Windows module the command uses; nothing
+    else is loaded.
+    """
+    try:
+        script = script_for(command, modules)
+    except ValueError:
+        return could_not_check(BAD_MODULE_NAME)
     exe = powershell_path()
     # The path comes from Windows itself, never from the environment, so
     # this is the only file-system call made before PowerShell starts.
@@ -226,7 +289,7 @@ def run_json(
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        script_for(command),
+        script,
     ]
     try:
         output = (runner or run_process)(
@@ -248,6 +311,8 @@ def run_json(
         return could_not_check(ACCESS_DENIED)
     if output.exit_code == QUERY_FAILED_EXIT:
         return could_not_check(QUERY_FAILED)
+    if output.exit_code == MISSING_COMMAND_EXIT:
+        return could_not_check(MISSING_COMMAND)
     if output.exit_code != 0:
         return could_not_check(
             f"PowerShell exited with code {output.exit_code}"

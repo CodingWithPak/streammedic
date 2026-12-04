@@ -40,6 +40,14 @@ COMMAND = (
     "time=$_.TimeCreated.ToString('o');id=[int]$_.Id}}); "
     "ConvertTo-Json -Compress -InputObject @($r)"
 )
+# The Windows modules COMMAND uses; nothing else is loaded (see
+# ``powershell``). tests/test_module_lists.py checks this list.
+MODULES = (
+    "Microsoft.PowerShell.Utility",
+    "Microsoft.PowerShell.Diagnostics",
+    "CimCmdlets",
+    "Storage",
+)
 
 # Seconds before the PowerShell child is ended.
 TIMEOUT_SECONDS = 30
@@ -49,7 +57,9 @@ _CAPS = {"disk": DISK_CAP, "volume": VOLUME_CAP, "lowmemory": LOW_MEMORY_CAP}
 
 def collect(runner: Runner | None = None) -> PsResult:
     """Ask Windows the one question and return plain records."""
-    result = powershell.run_json(COMMAND, TIMEOUT_SECONDS, runner=runner)
+    result = powershell.run_json(
+        COMMAND, TIMEOUT_SECONDS, runner=runner, modules=MODULES
+    )
     if not result.ok:
         return result
     counts: dict[str, int] = {}

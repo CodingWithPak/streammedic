@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from test_powershell import with_windows_folder
+from test_powershell import UTILITY, with_windows_folder
 
 from streammedic import children, powershell
 from streammedic.powershell import ProcessOutput
@@ -109,7 +109,7 @@ def test_cancelled_run_is_could_not_check(monkeypatch):
     def runner(args, timeout, env=None):
         return ProcessOutput(None, b"", cancelled=True)
 
-    result = powershell.run_json("Get-Date", 5, runner=runner)
+    result = powershell.run_json("Get-Date", 5, runner=runner, modules=UTILITY)
     assert not result.ok and "cancel" in result.reason.lower()
 
 
@@ -208,5 +208,5 @@ def test_too_much_output_is_could_not_check(monkeypatch):
     def runner(args, timeout, env=None):
         return ProcessOutput(None, b"", too_large=True)
 
-    result = powershell.run_json("Get-Date", 5, runner=runner)
+    result = powershell.run_json("Get-Date", 5, runner=runner, modules=UTILITY)
     assert not result.ok and "more output" in result.reason

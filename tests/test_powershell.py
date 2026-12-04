@@ -10,6 +10,9 @@ import pytest
 from streammedic import powershell
 from streammedic.powershell import ProcessOutput
 
+# The one module ``Get-Date`` and ``ConvertTo-Json`` come from.
+UTILITY = ("Microsoft.PowerShell.Utility",)
+
 # A made-up system folder on the local C: drive, joined from pieces.
 FAKE_SYSTEM = os.path.join("C:" + os.sep, "Example", "Windows", "System32")
 
@@ -52,12 +55,12 @@ def test_no_windows_folder_means_no_executable(monkeypatch):
 def test_command_line_is_fixed_and_non_interactive(monkeypatch):
     with_windows_folder(monkeypatch)
     runner = fake_runner(b"[]")
-    result = powershell.run_json("Get-Date", 7, runner=runner)
+    result = powershell.run_json("Get-Date", 7, runner=runner, modules=UTILITY)
     assert result.ok and result.records == []
     args, timeout = runner.calls[0]
     assert timeout == 7
     assert args[1:4] == ["-NoProfile", "-NonInteractive", "-Command"]
-    assert args[4] == powershell.script_for("Get-Date")
+    assert args[4] == powershell.script_for("Get-Date", UTILITY)
 
 
 def test_a_windows_folder_on_the_network_is_never_touched(monkeypatch):
@@ -66,7 +69,7 @@ def test_a_windows_folder_on_the_network_is_never_touched(monkeypatch):
     monkeypatch.setattr(powershell, "system_folder", lambda: server)
     monkeypatch.setattr(Path, "is_file", lambda self: touched.append(self))
     runner = fake_runner(b"[]")
-    result = powershell.run_json("Get-Date", 5, runner=runner)
+    result = powershell.run_json("Get-Date", 5, runner=runner, modules=UTILITY)
     assert not result.ok and "not found" in result.reason
     assert touched == [] and runner.calls == []
 
@@ -78,11 +81,17 @@ def test_deeply_nested_output_is_could_not_check(monkeypatch):
 
 
 def test_the_script_wraps_the_command_in_the_fixed_handler():
-    script = powershell.script_for("Get-Date")
+    script = powershell.script_for("Get-Date", UTILITY)
     assert script.startswith(powershell.PREFIX)
     assert "$ErrorActionPreference='Stop'" in script
     assert "SilentlyContinue';" in script  # progress bars only
-    assert "try{Get-Date}catch{" in script
+    assert "$PSModuleAutoLoadingPreference='None';" in powershell.PREFIX
+    imports = powershell.import_lines(UTILITY)
+    assert imports == (
+        "Import-Module -Name ($PSHOME+'\\Modules\\"
+        "Microsoft.PowerShell.Utility');"
+    )
+    assert "try{" + imports + "Get-Date}catch{" in script
     assert script.endswith("}")
 
 
@@ -95,13 +104,15 @@ def test_refused_access_and_other_errors_have_their_own_reasons(monkeypatch):
 
 def test_missing_executable_is_could_not_check(monkeypatch):
     without_windows_folder(monkeypatch)
-    result = powershell.run_json("Get-Date", 5, runner=fake_runner())
+    result = powershell.run_json(
+        "Get-Date", 5, runner=fake_runner(), modules=UTILITY
+    )
     assert not result.ok and result.reason
 
 
 def _run(monkeypatch, runner):
     with_windows_folder(monkeypatch)
-    return powershell.run_json("Get-Date", 5, runner=runner)
+    return powershell.run_json("Get-Date", 5, runner=runner, modules=UTILITY)
 
 
 def test_a_list_of_objects_is_returned(monkeypatch):
@@ -236,7 +247,7 @@ def test_real_powershell_searches_no_module_folder_of_the_parent(
         "ConvertTo-Json -Compress -InputObject @($env:PSModulePath -split ';'"
         " | ForEach-Object {[pscustomobject]@{Folder=$_}})"
     )
-    result = powershell.run_json(listing, 60)
+    result = powershell.run_json(listing, 60, modules=UTILITY)
     assert result.ok, result.reason
     folders = [record["Folder"] for record in result.records]
     assert SHARE_MODULES not in folders

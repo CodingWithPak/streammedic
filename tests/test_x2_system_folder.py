@@ -30,7 +30,10 @@ def test_x2_a_linked_system_root_is_never_touched(monkeypatch):
         calls.append(args)
         return powershell.ProcessOutput(0, b"[]", False)
 
-    assert powershell.run_json("Get-Date", 5, runner=runner).ok
+    utility = ("Microsoft.PowerShell.Utility",)
+    assert powershell.run_json(
+        "Get-Date", 5, runner=runner, modules=utility
+    ).ok
     expected = win(API_FOLDER, "WindowsPowerShell", "v1.0", "powershell.exe")
     assert touched == [expected]
     assert calls[0][0] == expected

@@ -78,6 +78,9 @@ COMMAND = (
     "{$args[0].Value.ToLowerInvariant()}))) | "
     "ForEach-Object {$_.ToString('x2')})})} })"
 )
+# The Windows modules COMMAND uses; nothing else is loaded (see
+# ``powershell``). tests/test_module_lists.py checks this list.
+MODULES = ("Microsoft.PowerShell.Utility", "Microsoft.PowerShell.Diagnostics")
 
 # Seconds before the PowerShell child is ended.
 TIMEOUT_SECONDS = 30
@@ -85,7 +88,9 @@ TIMEOUT_SECONDS = 30
 
 def collect(runner: Runner | None = None) -> PsResult:
     """Ask Windows the one question and return plain records."""
-    result = powershell.run_json(COMMAND, TIMEOUT_SECONDS, runner=runner)
+    result = powershell.run_json(
+        COMMAND, TIMEOUT_SECONDS, runner=runner, modules=MODULES
+    )
     if not result.ok:
         return result
     return PsResult(

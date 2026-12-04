@@ -23,6 +23,9 @@ COMMAND = (
     # bus, such as USB or PCI). The rest identifies the machine.
     "bus=[string]($_.InstanceId -split '\\\\')[0]} })"
 )
+# The Windows modules COMMAND uses; nothing else is loaded (see
+# ``powershell``). tests/test_module_lists.py checks this list.
+MODULES = ("Microsoft.PowerShell.Utility", "PnpDevice")
 
 # Seconds before the PowerShell child is ended.
 TIMEOUT_SECONDS = 30
@@ -50,7 +53,9 @@ def collect(runner: Runner | None = None) -> PsResult:
     also carries ``code``: Windows' numeric problem code, or None when
     it is missing or not a valid code.
     """
-    result = powershell.run_json(COMMAND, TIMEOUT_SECONDS, runner=runner)
+    result = powershell.run_json(
+        COMMAND, TIMEOUT_SECONDS, runner=runner, modules=MODULES
+    )
     if not result.ok:
         return result
     records = [
