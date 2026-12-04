@@ -18,35 +18,57 @@ def run(argv, checks=None, window=None):
     return code, out.getvalue()
 
 
-def boom_checks():
-    def boom(runner):
-        raise AssertionError("a scan must not start")
+@pytest.fixture
+def scan_calls(monkeypatch):
+    """The calls made to the scan's entry points; a test expects none.
 
-    return test_scan.fake_checks(crashes=boom)
+    A collector that raises is not enough to show that no scan started:
+    the scan worker catches the error, so a scan that ran and then
+    returned would still pass. The entry points themselves record each
+    call (and raise, so the test stops there).
+    """
+    calls = []
+
+    def spy(name):
+        def called(*args, **kwargs):
+            calls.append(name)
+            raise AssertionError(f"{name} must not be called")
+
+        return called
+
+    monkeypatch.setattr(entry.textview, "run", spy("textview.run"))
+    monkeypatch.setattr(scan, "scan_pc", spy("scan.scan_pc"))
+    monkeypatch.setattr(scan, "collect_all", spy("scan.collect_all"))
+    return calls
 
 
-def test_no_option_opens_the_window_and_does_not_scan_or_print():
+def test_no_option_opens_the_window_and_does_not_scan_or_print(scan_calls):
     opened = []
-    code, text = run([], boom_checks(), window=lambda: opened.append(1) or 7)
+    checks = test_scan.fake_checks()
+    code, text = run([], checks, window=lambda: opened.append(1) or 7)
     assert opened == [1]
     assert code == 7 and text == ""
+    assert scan_calls == []
 
 
-def test_help_prints_usage_and_opens_nothing():
+def test_help_prints_usage_and_opens_nothing(scan_calls):
     def never():
         raise AssertionError("no window for --help")
 
     for option in ("--help", "-h"):
-        code, text = run([option], boom_checks(), window=never)
+        code, text = run([option], test_scan.fake_checks(), window=never)
         assert code == 0 and "usage" in text.lower() and "--text" in text
+    assert scan_calls == []
 
 
-def test_show_identifying_alone_prints_usage_and_opens_nothing():
+def test_show_identifying_alone_prints_usage_and_opens_nothing(scan_calls):
     def never():
         raise AssertionError("no window")
 
-    code, text = run(["--show-identifying"], boom_checks(), window=never)
+    checks = test_scan.fake_checks()
+    code, text = run(["--show-identifying"], checks, window=never)
     assert code == 0 and "usage" in text.lower()
+    assert scan_calls == []
 
 
 def test_text_mode_never_opens_the_window():
@@ -110,17 +132,24 @@ def test_interrupt_cancels_and_exits_130(monkeypatch):
 # redirection, Python gives it no standard output or error: both are None.
 
 
-def test_text_with_no_standard_output_exits_without_scanning(monkeypatch):
+def test_text_with_no_standard_output_exits_without_scanning(
+    monkeypatch, scan_calls
+):
     monkeypatch.setattr(sys, "stdout", None)
     for argv in (["--text"], ["--help"], ["--show-all"]):
-        code = entry.main(argv, checks=boom_checks())
+        code = entry.main(argv, checks=test_scan.fake_checks())
         assert code == entry.NO_OUTPUT_EXIT, argv
+    assert scan_calls == []
 
 
-def test_the_window_still_opens_with_no_standard_output(monkeypatch):
+def test_the_window_still_opens_with_no_standard_output(
+    monkeypatch, scan_calls
+):
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
-    assert entry.main([], checks=boom_checks(), window=lambda: 0) == 0
+    checks = test_scan.fake_checks()
+    assert entry.main([], checks=checks, window=lambda: 0) == 0
+    assert scan_calls == []
 
 
 def test_text_works_as_before_with_no_standard_error(monkeypatch):
