@@ -135,10 +135,20 @@ def _unknown_program(index, text):
 
 
 def service_case(rng):
+    """Services with records of mixed kinds, of one kind each, or only of
+    errors reported (so merged findings of error reports appear), at
+    counts on both sides of the Warning and Problem levels."""
     hostile, mirror = [], []
+    mode = rng.choice(("mixed", "one kind", "errors only"))
     for name, clean in _names(rng, LISTED_SERVICES, _unknown_service):
-        for _ in range(rng.choice((1, 3, 4, 8, 9))):
-            day, event = rng.randint(1, 19), rng.choice(SERVICE_EVENTS)
+        if mode == "mixed":
+            events = SERVICE_EVENTS
+        elif mode == "one kind":
+            events = rng.choice(SERVICE_KINDS)
+        else:
+            events = ERROR_EVENTS
+        for _ in range(rng.choice((1, 2, 3, 4, 7, 8, 9))):
+            day, event = rng.randint(1, 19), rng.choice(events)
             detail = clean_detail = None
             if event in (7023, 7024):
                 detail = rng.choice(DETAILS + (hostile_text(rng),))
@@ -150,6 +160,10 @@ def service_case(rng):
 
 
 SERVICE_EVENTS = (7031, 7034, 7009, 7000, 7023, 7024)
+# The events of each kind of stop, as the test writes them (crashed,
+# did not start, reported an error and stopped).
+ERROR_EVENTS = (7023, 7024)
+SERVICE_KINDS = ((7031, 7034), (7000,), (7009,), ERROR_EVENTS)
 
 
 def crash_case(rng):
@@ -161,9 +175,11 @@ def crash_case(rng):
     for name, clean in pairs:
         # Whether the collector found the program in Windows' own folders.
         place = rng.choice(({"system": True}, {"system": False}, {}))
+        # Crashes only, freezes only, or both, so each title is reached.
+        makers = rng.choice(((app_crash,), (app_hang,), (app_crash, app_hang)))
         for _ in range(rng.choice((1, 5, 6))):
             day = rng.randint(1, 19)
-            make = rng.choice((app_crash, app_hang))
+            make = rng.choice(makers)
             hostile.append({**make(name, day), **place})
             mirror.append({**make(clean, day), **place})
     return {"crashes": hostile}, {"crashes": mirror}
