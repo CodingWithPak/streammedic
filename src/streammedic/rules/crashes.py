@@ -289,16 +289,14 @@ def _unknown_apps_finding(tallies: list[_AppTally]) -> Finding:
     )
 
 
-def _component_finding(tally: _AppTally, name: str | None) -> Finding:
-    """One part of Windows by ``name``, or without one when it is None."""
+def _component_finding(tally: _AppTally, name: str) -> Finding:
+    """One Windows component, by ``name``: always a name on the list."""
     parts, verb = _what_happened(tally)
-    title = f"The Windows component {name}" if name else "A part of Windows"
-    subject = name or "A part of Windows"
     return Finding(
         severity=Severity.WARN,
-        title=f"{title} keeps {verb}",
+        title=f"The Windows component {name} keeps {verb}",
         found=(
-            f"{subject} {parts} in the last {LOOK_BACK_DAYS} days"
+            f"{name} {parts} in the last {LOOK_BACK_DAYS} days"
             f"{most_recently(tally.latest)}."
         ),
         means=(
@@ -316,29 +314,64 @@ def _component_finding(tally: _AppTally, name: str | None) -> Finding:
     )
 
 
-def _unknown_components_finding(tallies: list[_AppTally]) -> Finding:
-    """Several unlisted parts of Windows, without names."""
-    total = sum(t.total for t in tallies)
-    latest = max(t.latest for t in tallies)
+# A program that ran from a Windows folder but is not on the fixed list
+# of components: where it runs, in one place for every sentence.
+_IN_WINDOWS_FOLDER = "runs from a Windows folder"
+_IN_WINDOWS_FOLDERS = "run from a Windows folder"
+
+
+def _folder_steps(which: str) -> tuple[str, ...]:
+    """Steps that fit a part of Windows and a maker's helper alike."""
+    return (
+        "Install any waiting Windows updates, then restart the PC.",
+        "Update the drivers and software of your devices from their "
+        "makers' websites.",
+        "Look at the Services results in this report. A service that keeps "
+        f"stopping can make {which} fail.",
+    )
+
+
+def _folder_program_finding(tally: _AppTally, name: str | None) -> Finding:
+    """One program in a Windows folder, by ``name`` or without one."""
+    parts, verb = _what_happened(tally)
+    if name:
+        title = f"The program {name}, which {_IN_WINDOWS_FOLDER},"
+        subject = name
+    else:
+        title = subject = f"A program that {_IN_WINDOWS_FOLDER}"
     return Finding(
         severity=Severity.WARN,
-        title=f"{len(tallies)} parts of Windows keep crashing or freezing",
+        title=f"{title} keeps {verb}",
         found=(
-            f"{len(tallies)} parts of Windows crashed or stopped responding "
-            f"{in_all(total)} in the last {LOOK_BACK_DAYS} days"
-            f"{most_recently(latest)}."
+            f"{subject} {parts} in the last {LOOK_BACK_DAYS} days"
+            f"{most_recently(tally.latest)}."
         ),
         means=(
-            "They are part of Windows, not programs you installed. A "
-            "missing Windows update, a faulty driver or a failing service "
-            "is the usual cause."
+            "It runs from one of Windows' own folders. It may be part of "
+            "Windows or a helper installed by a device's maker."
         ),
-        do=(
-            "Install any waiting Windows updates, then restart the PC.",
-            "Look at the Services results in this report. A service that "
-            "keeps stopping can make these parts of Windows fail.",
-            "Update the graphics driver from the maker's website.",
+        do=_folder_steps("this program"),
+        latest=tally.latest,
+    )
+
+
+def _unknown_folder_programs_finding(tallies: list[_AppTally]) -> Finding:
+    """Several unlisted programs in Windows folders, without names."""
+    total = sum(t.total for t in tallies)
+    latest = max(t.latest for t in tallies)
+    many = f"{len(tallies)} programs that {_IN_WINDOWS_FOLDERS}"
+    return Finding(
+        severity=Severity.WARN,
+        title=f"{many} keep crashing or freezing",
+        found=(
+            f"{many} crashed or stopped responding {in_all(total)} in the "
+            f"last {LOOK_BACK_DAYS} days{most_recently(latest)}."
         ),
+        means=(
+            "They run from Windows' own folders. Each may be part of Windows "
+            "or a helper installed by a device's maker."
+        ),
+        do=_folder_steps("these programs"),
         latest=latest,
     )
 
@@ -394,6 +427,8 @@ def _program_findings(tallies: list[_AppTally]) -> list[Finding]:
     for tally in tallies:
         if tally.kind is Kind.WINDOWS and tally.known:
             make = _component_finding
+        elif tally.kind is Kind.WINDOWS_FOLDER and tally.known:
+            make = _folder_program_finding
         elif tally.known:
             make = _app_finding
         else:
@@ -404,13 +439,16 @@ def _program_findings(tallies: list[_AppTally]) -> list[Finding]:
                 make(tally, tally.known), named=(make(tally, tally.name),)
             )
         )
-    # Unlisted parts of Windows and unlisted programs are one nameless
-    # finding each; the named findings are kept for hiding off.
-    for windows, one, many in (
-        (True, _component_finding, _unknown_components_finding),
+    # Unlisted programs in Windows folders and other unlisted programs are
+    # one nameless finding each; the named findings are kept for hiding
+    # off. A Windows component is always on the list, so never unknown.
+    for in_folder, one, many in (
+        (True, _folder_program_finding, _unknown_folder_programs_finding),
         (False, _app_finding, _unknown_apps_finding),
     ):
-        group = [t for t in unknown if (t.kind is Kind.WINDOWS) is windows]
+        group = [
+            t for t in unknown if (t.kind is Kind.WINDOWS_FOLDER) is in_folder
+        ]
         if not group:
             continue
         safe = one(group[0], None) if len(group) == 1 else many(group)
@@ -461,8 +499,8 @@ def _add_app_record(
     cut = too_long_length(length)
     # A cut name is unlisted and of no listed kind.
     in_system = _in_system(record, folder)
-    # A cut name is of no listed kind; it is still part of Windows when it
-    # ran from Windows' own folders.
+    # A cut name is of no listed kind; when it ran from Windows' own
+    # folders it is a program in a Windows folder.
     kind = kind_by_place("" if cut else raw, in_system)
     known = None if cut else known_program(raw)
     # Keyed by the digest the collector made of the whole, exact name, and

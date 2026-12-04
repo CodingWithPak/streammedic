@@ -8,7 +8,8 @@ or changed, and fails with the name of any family never reached.
 
 The families are read from the rules' own words: every ``_MEANS_*``
 sentence and every ``*_VERB`` phrase of the services rules, and the
-findings the crashes rules' component text functions make. A sentence
+findings the crashes rules' text functions for Windows components and
+for programs that run from a Windows folder make. A sentence
 added there later without a case that reaches it fails here.
 """
 
@@ -58,14 +59,24 @@ def _service_families() -> dict[str, object]:
 
 def _crash_families() -> dict[str, object]:
     when = datetime(2026, 11, 10, 10, tzinfo=timezone.utc)
-    tally = crashes._AppTally("x.exe", None, Kind.WINDOWS, crashes=[when] * 5)
+    component = crashes._AppTally(
+        "x.exe", None, Kind.WINDOWS, crashes=[when] * 5
+    )
+    folder = crashes._AppTally(
+        "x.exe", None, Kind.WINDOWS_FOLDER, crashes=[when] * 5
+    )
     made = {
-        "crashes nameless component": crashes._component_finding(tally, None),
         "crashes named component cleanmgr.exe": crashes._component_finding(
-            tally, "cleanmgr.exe"
+            component, "cleanmgr.exe"
         ),
-        "crashes nameless components": crashes._unknown_components_finding(
-            [tally, tally]
+        "crashes nameless Windows-folder program": (
+            crashes._folder_program_finding(folder, None)
+        ),
+        "crashes Windows-folder program chrome.exe": (
+            crashes._folder_program_finding(folder, "chrome.exe")
+        ),
+        "crashes nameless Windows-folder programs": (
+            crashes._unknown_folder_programs_finding([folder, folder])
         ),
     }
     families = {}
@@ -119,7 +130,8 @@ def test_the_families_are_read_from_the_rules():
     names = families()
     assert len([n for n in names if n.startswith("services title")]) >= 5
     assert any("_MEANS_ERROR_MANY" in n for n in names)
-    assert any("nameless components" in n for n in names)
+    assert any("nameless Windows-folder programs" in n for n in names)
+    assert any("Windows-folder program chrome.exe" in n for n in names)
 
 
 def test_every_sentence_family_is_reached_by_the_proof():

@@ -65,13 +65,18 @@ evidence, written in a comment above it; `tests/test_false_alarms.py` fails for
 a row without an evidence comment, for a service that is not on the list of
 Windows services and for any event other than 7023.
 
-Crashed programs that are part of Windows. The crashes collector says whether
+Crashed programs in Windows' own folders. The crashes collector says whether
 a program ran from the Windows folder, System32 or SysWOW64 (an exact folder
-comparison made inside PowerShell; the path never leaves it). Such a program is
-described as part of Windows, unless its name is a tool's (`cmd.exe`, for
-example, which other programs start). With hiding on, it is named only when it
-is on the fixed list of components (`cleanmgr.exe` is); otherwise the finding
-says "A part of Windows keeps crashing".
+comparison made inside PowerShell; the path never leaves it). Only a name on
+the fixed list of Windows components (`cleanmgr.exe` is) is described as part
+of Windows ("The Windows component cleanmgr.exe keeps crashing"). The folder
+shows where a program ran, not who made it, so any other program there, unless
+its name is a tool's (`cmd.exe`, for example, which other programs start), is
+described as a program that runs from a Windows folder, which may be part of
+Windows or a helper installed by a device's maker: "The program <name>, which
+runs from a Windows folder, keeps crashing" with hiding off, and "A program
+that runs from a Windows folder keeps crashing" with hiding on unless its name
+is on the fixed list of programs.
 
 Every query reads a limited number of entries (see "Limits"). Critical System
 events and application events are read separately, so a busy Application log

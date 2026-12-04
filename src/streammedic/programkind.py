@@ -19,6 +19,9 @@ class Kind(Enum):
     """What sort of program a file name belongs to."""
 
     WINDOWS = "windows component"
+    # Ran from a Windows folder, but its name is not on the fixed list of
+    # components: the folder shows where it ran, not who made it.
+    WINDOWS_FOLDER = "program in a Windows folder"
     TOOL = "tool run by other programs"
     APPLICATION = "application"
 
@@ -175,13 +178,14 @@ def kind_of(file_name: str, in_system: bool | None = None) -> Kind:
 def kind_by_place(file_name: str, in_system: bool | None) -> Kind:
     """The kind of a program, from its name and where it ran from.
 
-    A program that ran from the Windows folder or its system folders
-    (``in_system`` true, as the collector found by an exact comparison)
-    is part of Windows, whatever its name, unless its name is a tool's:
-    a tool there is still started by other programs. Otherwise the name
-    decides (``kind_of``).
+    The name decides (``kind_of``): a Windows component's name is part of
+    Windows, a tool's name a tool. Any other program that ran from the
+    Windows folder or its system folders (``in_system`` true, as the
+    collector found by an exact comparison) is a program in a Windows
+    folder: it may be part of Windows or a maker's helper installed
+    there, so it is not called part of Windows.
     """
     kind = kind_of(file_name, in_system)
     if in_system is True and kind is Kind.APPLICATION:
-        return Kind.WINDOWS
+        return Kind.WINDOWS_FOLDER
     return kind

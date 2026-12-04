@@ -67,3 +67,25 @@ def test_a_name_in_both_lists_would_be_a_mistake():
 def test_the_lists_are_lower_case_file_names():
     for name in programkind.WINDOWS_COMPONENTS | programkind.TOOLS:
         assert name == name.lower() and name.endswith(".exe")
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("svchost.exe", Kind.WINDOWS),
+        ("cmd.exe", Kind.TOOL),
+        ("zqhelper.exe", Kind.WINDOWS_FOLDER),
+        ("chrome.exe", Kind.WINDOWS_FOLDER),
+        ("", Kind.WINDOWS_FOLDER),
+    ],
+)
+def test_only_a_listed_component_in_a_windows_folder_is_part_of_windows(
+    name, expected
+):
+    # Review R3-6: the folder shows where a program ran, not who made it.
+    assert programkind.kind_by_place(name, True) is expected
+
+
+def test_outside_windows_folders_the_name_alone_decides():
+    assert programkind.kind_by_place("zqhelper.exe", False) is Kind.APPLICATION
+    assert programkind.kind_by_place("zqhelper.exe", None) is Kind.APPLICATION

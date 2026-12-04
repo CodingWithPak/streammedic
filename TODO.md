@@ -121,7 +121,11 @@ point:
   Problem at 8 until a row is added with a real record as its evidence.
 - **The exemption table and the service list match English display names only.** On a
   Windows shown in another language, Downloaded Maps Manager has another name and is not
-  exempt.
+  exempt, and its records count as before (review R3-4, declined).
+- **The Maps exemption has no date and no other condition.** Every 7023 with code 50 from
+  Downloaded Maps Manager is exempt, whenever it happened. The record carries the display
+  name, not the service's fixed name, so matching the fixed name needs a new query; the Maps
+  app is retired, which is why the service reports "not supported" (review R3-4, declined).
 - **A clean Windows Sandbox shows one Services warning**: `luafv` fails to start three
   times (a driver Sandbox blocks, 7000 with `%%1275`); it is a true record, and 7000 is
   never exempt.
@@ -175,6 +179,10 @@ Later:
 
 ## Improvements
 
+- **Services: a sentence for a driver that Windows blocked from loading** (review R3-7,
+  follow-up). A failed start with code 1275 (`%%1275`, as `luafv` gives on a clean
+  Windows Sandbox) today gets the general failed-to-start advice. A code-specific sentence
+  would say that Windows blocked the driver, and what that usually means.
 - **An OBS check.** The owner's stated next feature (2026-12-03). Read OBS's own log
   files for dropped frames and encoder overload; show the check only when OBS is
   installed. It must come with a record maker in the hiding proof, which

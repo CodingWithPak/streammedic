@@ -168,13 +168,21 @@ SERVICE_KINDS = ((7031, 7034), (7000,), (7009,), ERROR_EVENTS)
 
 def crash_case(rng):
     hostile, mirror = [], []
-    pairs = _names(rng, LISTED_PROGRAMS, _unknown_program)
+    places = ({"system": True}, {"system": False}, {})
+    # Whether the collector found the program in Windows' own folders:
+    # any of the three, unless the case fixes it.
+    pairs = [
+        (name, clean, rng.choice(places))
+        for name, clean in _names(rng, LISTED_PROGRAMS, _unknown_program)
+    ]
     if rng.random() < 0.3:
         path = BACK.join(["D:", "Demo", "svchost.exe"])
-        pairs.append((path, path))
-    for name, clean in pairs:
-        # Whether the collector found the program in Windows' own folders.
-        place = rng.choice(({"system": True}, {"system": False}, {}))
+        pairs.append((path, path, rng.choice(places)))
+    if rng.random() < 0.3:
+        # A listed application that ran from a Windows folder (review R3-6).
+        path = BACK.join(["C:", "Windows", "System32", "chrome.exe"])
+        pairs.append((path, path, {"system": True}))
+    for name, clean, place in pairs:
         # Crashes only, freezes only, or both, so each title is reached.
         makers = rng.choice(((app_crash,), (app_hang,), (app_crash, app_hang)))
         for _ in range(rng.choice((1, 5, 6))):
