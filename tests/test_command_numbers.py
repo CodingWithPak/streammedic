@@ -24,9 +24,13 @@ from pchealth.collectors import crashes, services
 # An ``Id`` key with a list of event numbers, as in a filter hash table.
 # PowerShell ignores case in the key and allows white space around the
 # equals sign and the commas, so this does too: a filter is found however
-# it is spaced or cased. (``Id=[int]$_.Id`` in an output object is not a
-# filter and is not matched.)
-ID_KEY = re.compile(r"\bId\s*=\s*([0-9][0-9,\s]*)", re.IGNORECASE)
+# it is spaced or cased. The key may also be quoted, with single or double
+# quotes that match (``'Id'=2005``, ``"Id"=2005``). (``Id=[int]$_.Id`` in
+# an output object is not a filter and is not matched.)
+ID_KEY = re.compile(
+    r"""(?:(['"])Id\1|\bId)\s*=\s*(?P<numbers>[0-9][0-9,\s]*)""",
+    re.IGNORECASE,
+)
 
 
 def collector_modules():
@@ -39,8 +43,8 @@ def collector_modules():
 def numbers_in(command):
     """Every event-number list in ``command``, in order of appearance."""
     return tuple(
-        tuple(int(n) for n in found.split(","))
-        for found in ID_KEY.findall(command)
+        tuple(int(n) for n in found["numbers"].split(","))
+        for found in ID_KEY.finditer(command)
     )
 
 
@@ -56,6 +60,10 @@ def filtering_modules():
         ("Id =2004", ((2004,),)),
         ("id=41, 1001,6008", ((41, 1001, 6008),)),
         ("ID = 7000 ,7009", ((7000, 7009),)),
+        ("'Id'=2005", ((2005,),)),
+        ('"Id"=2005', ((2005,),)),
+        ("'id' = 41,1001", ((41, 1001),)),
+        ('"ID" =7000', ((7000,),)),
     ],
 )
 def test_a_filter_is_found_however_it_is_spaced_or_cased(spelling, numbers):
@@ -76,6 +84,26 @@ def test_a_command_spelled_with_spaces_is_still_compared():
     assert numbers_in(spaced.replace("2004", "2005")) != tuple(
         disk_memory.EVENT_QUERIES
     )
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_a_quoted_key_with_a_wrong_number_is_still_caught(quote):
+    # A scratch copy of a real command with the key quoted and the
+    # number changed: it is still found, and the mismatch is seen.
+    from pchealth.collectors import disk_memory
+
+    quoted = disk_memory.COMMAND.replace("Id=2004", f"{quote}Id{quote}=2005")
+    assert quoted != disk_memory.COMMAND
+    assert ID_KEY.search(quoted)
+    assert numbers_in(quoted) == ((2005,),)
+    assert numbers_in(quoted) != tuple(disk_memory.EVENT_QUERIES)
+
+
+@pytest.mark.parametrize(
+    "text", ["'Id\"=2004", "$_.Id=[int]5", "Ids=2004", "'Idx'=2004"]
+)
+def test_what_is_not_an_id_key_is_not_matched(text):
+    assert numbers_in(f"@{{{text}}}") == ()
 
 
 def test_the_walk_finds_every_collector_that_filters_by_event_number():
