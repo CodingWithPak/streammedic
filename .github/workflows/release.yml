@@ -27,6 +27,8 @@ jobs:
       contents: read
     outputs:
       commit: ${{ steps.built.outputs.commit }}
+      installer-artifact: ${{ steps.names.outputs.installer }}
+      folder-artifact: ${{ steps.names.outputs.folder }}
     defaults:
       run:
         shell: pwsh
@@ -140,6 +142,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value "commit=$commit"
 
+      # The names of the two artifacts, ending with the run attempt. A full
+      # re-run is a new attempt, so it keeps new artifacts and never
+      # replaces the ones an earlier attempt's draft was made from. The
+      # draft job downloads by these names, which this job reports.
+      - name: Name the artifacts after the run attempt
+        id: names
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Value @(
+            "installer=installer-attempt-$env:ATTEMPT",
+            "folder=program-folder-attempt-$env:ATTEMPT"
+          )
+
       # The commit and the installer's digest, written where the owner can
       # compare them with the draft release before publishing.
       - name: Write the commit and the digest to the run summary
@@ -170,11 +186,10 @@ jobs:
       - name: Keep the installer and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: installer
+          name: ${{ steps.names.outputs.installer }}
           path: dist/installer/*
           if-no-files-found: error
           retention-days: 30
-          overwrite: true
 
       # For the owner's check before publishing: this is the folder the
       # installer put on the runner's PC (copied before the program ran),
@@ -183,11 +198,10 @@ jobs:
       - name: Keep the installed program folder
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: program-folder
+          name: ${{ steps.names.outputs.folder }}
           path: dist/installed-program
           if-no-files-found: error
           retention-days: 30
-          overwrite: true
 
   # Job 2 is the only one that can write. It runs no code from the
   # repository (there is no checkout) and attaches two files to a new draft.
@@ -202,10 +216,21 @@ jobs:
       run:
         shell: pwsh
     steps:
+      # An empty name would make the download step fetch every artifact of
+      # the run, so an empty name stops the job.
+      - name: Check that the build job named the installer artifact
+        env:
+          ARTIFACT: ${{ needs.build.outputs.installer-artifact }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ARTIFACT)) {
+            Write-Output 'The build job did not report the name of the installer artifact, so nothing was created.'
+            exit 1
+          }
+
       - name: Get the installer and its checksum
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer
+          name: ${{ needs.build.outputs.installer-artifact }}
           path: installer
 
       - name: Check the checksum file against the installer
@@ -295,10 +320,11 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
           COMMIT: ${{ needs.build.outputs.commit }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
           $installer = (Get-ChildItem -LiteralPath installer -Filter '*.exe').FullName
           $checksum = (Get-ChildItem -LiteralPath installer -Filter '*.sha256').FullName
           $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
-          $notes = "Draft made by the release workflow from commit $env:COMMIT. SHA-256 of the installer: $digest. Compare this digest with the run summary before publishing."
+          $notes = "Draft made by the release workflow from commit $env:COMMIT, run attempt $env:ATTEMPT. SHA-256 of the installer: $digest. Compare this digest with the run summary before publishing."
           gh release create $env:TAG $installer $checksum --draft --verify-tag --title "PC Health Check $env:TAG" --notes $notes --repo $env:REPO
           if ($LASTEXITCODE -ne 0) { exit 1 }

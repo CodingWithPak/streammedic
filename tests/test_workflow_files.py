@@ -117,16 +117,92 @@ def test_checkout_does_not_keep_the_token(path):
             assert step["with"]["persist-credentials"] is False
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
-def test_every_artifact_upload_may_overwrite_so_a_full_rerun_works(path):
-    uploads = [
+def uploads_of(path):
+    return [
         step
         for step in steps_of(load(path))
         if "upload-artifact" in step.get("uses", "")
     ]
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_every_artifact_upload_may_overwrite_so_a_full_rerun_works(path):
+    if path.name == "release.yml":
+        pytest.skip("release.yml names its artifacts by run attempt instead")
+    uploads = uploads_of(path)
     assert uploads
     for step in uploads:
         assert step["with"]["overwrite"] is True, step["with"]["name"]
+
+
+RELEASE = FOLDER / "release.yml"
+
+
+def release_jobs():
+    jobs = load(RELEASE)["jobs"]
+    return jobs["build"], jobs["draft"]
+
+
+def names_step(build):
+    found = [s for s in steps_in(build) if s.get("id") == "names"]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_the_release_artifacts_are_named_by_run_attempt_and_never_replaced():
+    build, _ = release_jobs()
+    step = names_step(build)
+    assert step["env"] == {"ATTEMPT": "${{ github.run_attempt }}"}
+    script = run_of(step)
+    assert "installer=installer-attempt-$env:ATTEMPT" in script
+    assert "folder=program-folder-attempt-$env:ATTEMPT" in script
+    uploads = uploads_of(RELEASE)
+    assert [u["with"]["name"] for u in uploads] == [
+        "${{ steps.names.outputs.installer }}",
+        "${{ steps.names.outputs.folder }}",
+    ]
+    for upload in uploads:
+        assert upload["with"].get("overwrite") is not True
+    # The names are made before the first upload uses them.
+    assert steps_in(build).index(step) < index_of(build, "upload-artifact")
+
+
+def test_the_build_job_reports_the_names_and_the_draft_job_downloads_by_them():
+    build, draft = release_jobs()
+    assert build["outputs"]["installer-artifact"] == (
+        "${{ steps.names.outputs.installer }}"
+    )
+    assert build["outputs"]["folder-artifact"] == (
+        "${{ steps.names.outputs.folder }}"
+    )
+    assert draft["needs"] == "build"
+    downloads = [
+        s for s in steps_in(draft) if "download-artifact" in s.get("uses", "")
+    ]
+    assert len(downloads) == 1
+    assert downloads[0]["with"]["name"] == (
+        "${{ needs.build.outputs.installer-artifact }}"
+    )
+    # An empty name would download every artifact of the run.
+    guard = steps_in(draft)[0]
+    assert guard["env"] == {
+        "ARTIFACT": "${{ needs.build.outputs.installer-artifact }}"
+    }
+    assert "IsNullOrWhiteSpace($env:ARTIFACT)" in run_of(guard)
+    assert "exit 1" in run_of(guard)
+    assert steps_in(draft).index(guard) < steps_in(draft).index(downloads[0])
+
+
+def test_the_draft_notes_name_the_commit_and_the_run_attempt():
+    _, draft = release_jobs()
+    found = [s for s in steps_in(draft) if "gh release create" in run_of(s)]
+    assert len(found) == 1
+    step = found[0]
+    assert step["env"]["ATTEMPT"] == "${{ github.run_attempt }}"
+    assert step["env"]["COMMIT"] == "${{ needs.build.outputs.commit }}"
+    script = run_of(step)
+    assert "$env:COMMIT" in script.split("--notes")[0]
+    assert "run attempt $env:ATTEMPT" in script
 
 
 GUARD = "PCHEALTH_INSTALL_SMOKE_ON_RUNNER"
@@ -461,16 +537,15 @@ class TestRelease:
             for s in steps_in(self.build)
             if "upload-artifact" in s.get("uses", "")
         }
-        assert copy.replace("\\", "/") == uploads["program-folder"]
+        folder = uploads["${{ steps.names.outputs.folder }}"]
+        assert copy.replace("\\", "/") == folder
         # Not the folder before it was wrapped into the setup file.
-        assert uploads["program-folder"] != (
-            f"dist/{release_facts.DISPLAY_NAME}"
-        )
+        assert folder != f"dist/{release_facts.DISPLAY_NAME}"
 
     def test_the_build_job_reports_the_commit_it_built(self):
-        assert self.build["outputs"] == {
-            "commit": "${{ steps.built.outputs.commit }}"
-        }
+        assert self.build["outputs"]["commit"] == (
+            "${{ steps.built.outputs.commit }}"
+        )
         step = steps_in(self.build)[index_of(self.build, "GITHUB_OUTPUT")]
         assert step["id"] == "built"
         assert "git rev-parse HEAD" in step["run"]
@@ -486,8 +561,8 @@ class TestRelease:
             if "upload-artifact" in s.get("uses", "")
         ]
         assert {u["name"]: u["path"] for u in uploads} == {
-            "installer": "dist/installer/*",
-            "program-folder": "dist/installed-program",
+            "${{ steps.names.outputs.installer }}": "dist/installer/*",
+            "${{ steps.names.outputs.folder }}": "dist/installed-program",
         }
         assert all(u["if-no-files-found"] == "error" for u in uploads)
 
@@ -568,7 +643,9 @@ class TestRelease:
             for s in steps_in(self.draft)
             if "download-artifact" in s.get("uses", "")
         ]
-        assert [d["name"] for d in downloads] == ["installer"]
+        assert [d["name"] for d in downloads] == [
+            "${{ needs.build.outputs.installer-artifact }}"
+        ]
         script = "\n".join(map(run_of, steps_in(self.draft)))
         assert "$installer $checksum --draft" in script
 
@@ -582,16 +659,49 @@ class TestReleasingGuide:
 
     def test_it_covers_the_check_before_publishing(self):
         for needle in (
-            "program-folder",
+            "program-folder-attempt-",
             "leakguard scan --tree",
             "Get-FileHash -Algorithm SHA256",
             "run summary",
         ):
             assert needle in self.text, needle
 
-    def test_it_offers_both_optional_settings(self):
-        assert "**Tag protection.**" in self.text
-        assert "**Immutable releases.**" in self.text
+    def test_the_tag_ruleset_is_a_numbered_step_before_the_first_release(
+        self,
+    ):
+        before = self.text.index("## Before the first release")
+        making = self.text.index("## Making a release")
+        optional = self.text.index("## One optional GitHub setting")
+        section = self.text[before:making]
+        assert re.search(r"^1\. \*\*Protect the release tags", section, re.M)
+        for needle in ("`v*`", "Restrict updates", "Restrict deletions"):
+            assert needle in section, needle
+        assert "not an option" in section
+        # The ruleset is no longer one of the optional settings.
+        assert "Tag protection" not in self.text[optional:]
+        assert "**Immutable releases.**" in self.text[optional:]
+
+    def test_the_tag_check_asks_the_remote_and_resolves_an_annotated_tag(
+        self,
+    ):
+        assert 'git ls-remote --tags origin "v<version>" "v<version>^{}"' in (
+            self.text
+        )
+        assert 'git rev-parse "v<version>^{commit}"' in self.text
+        assert "`git rev-parse v<version>`" not in self.text
+        assert "just before you press Publish" in self.text
+
+    def test_it_says_who_can_download_the_files_before_the_scan(self):
+        start = self.text.index("## Who can download the run's files")
+        paragraph = self.text[start : self.text.index("\n## ", start + 5)]
+        for needle in (
+            "signed-in GitHub user",
+            "before you have scanned",
+            "nothing that the public source does not hold",
+            "confirmation",
+            "leak scan that runs on every commit and push",
+        ):
+            assert " ".join(paragraph.split()).count(needle), needle
 
     def test_it_says_any_existing_release_is_refused(self):
         assert "already published" in self.text

@@ -1,6 +1,6 @@
 # PC Health Check
 
-PC Health Check looks at your Windows 11 PC and tells you in plain English whether anything is wrong and what to do about it. It only reads. It changes nothing on the PC and sends nothing over the network.
+PC Health Check looks at your Windows 11 PC and tells you in plain English whether anything is wrong and what to do about it. It only reads. The program itself changes no setting and writes no file, and it sends nothing over the network. It reads through Windows PowerShell, which may update a cache of its own ([details](docs/PRIVACY.md#the-powershell-cache)).
 
 [Download](https://github.com/CodingWithPak/pc-health-check/releases/latest) · [What it checks](#what-it-checks) · [Privacy](docs/PRIVACY.md)
 
@@ -14,7 +14,8 @@ The picture shows invented findings for a made-up PC.
 - Under it, what each of four checks found, worst first.
 - For each finding, what it means and numbered steps to take.
 - A switch, "Hide personal details", that is on every time the window opens.
-- A text mode that prints the same result in a terminal, for people who want it.
+- A text mode that prints the same result as text, for people who want it. It needs
+  somewhere to send the text; see [Text mode](#text-mode).
 - No account, no settings and no saved files. Closing the window ends the program.
 
 ## What it checks
@@ -135,6 +136,34 @@ in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 The window pictures in this file come from invented records, so they show findings your PC
 may not have.
 
+## Text mode
+
+The text mode prints the same result as the window, as plain text. In the source
+checkout, the commands are in [From source](#from-source).
+
+The installed program is a windowed program, so it has no terminal of its own, and its
+text needs somewhere to go. Send it to a file. In PowerShell, from the installed
+folder, run:
+
+```
+cd "$env:LOCALAPPDATA\Programs\PC Health Check"
+$run = Start-Process -FilePath ".\PC Health Check.exe" -ArgumentList "--text" -RedirectStandardOutput "$env:TEMP\pc-health-check.log" -Wait -NoNewWindow -PassThru
+$run.ExitCode
+```
+
+Then open `pc-health-check.log` in your temporary folder. The exit code is 0 when the text
+was written. Without a place to send the text, the installed program exits with code 3,
+prints nothing and does not scan. Do not start it with `& ".\PC Health Check.exe" --text >
+file` in PowerShell: with a windowed Python program, PowerShell did not wait for it and the
+file stayed empty.
+
+What was tried. From a source checkout, `python -m pchealth --text > file` wrote the text
+and exited with code 0. The installed program was run in Windows Sandbox with its output
+redirected to a file (exit code 0) and without (exit code 3). The `Start-Process` lines
+above were run only with a windowed Python program in place of the installed program
+(it waited, wrote the file and exited with code 0); they have not been run on the
+installed program itself.
+
 ## Remove it
 
 Open Settings, then Apps, then Installed apps. Find "PC Health Check", choose the three
@@ -149,16 +178,21 @@ nothing else to delete. If the program is open, the uninstaller asks you to clos
 
 ## What it never does
 
-- It changes nothing on the PC. Every command it runs is fixed in the code and only reads.
-  [Details](docs/PRIVACY.md#what-it-never-does)
+- The program itself changes no setting and writes no file. Every command it runs is fixed
+  in the code and only reads. It reads through Windows PowerShell, which may update its own
+  module cache in your user profile, as it does for any program that uses it.
+  [Details](docs/PRIVACY.md#the-powershell-cache)
 - It sends nothing over a network. A network log taken during an install, a scan, closing
   the program and an uninstall showed no connection opened by the installer or the program.
   Windows itself contacted Microsoft about the downloaded file, which is Windows, not this
   program. [Details](docs/PRIVACY.md#the-installer)
 - It needs no administrator rights and never asks for a password.
-- It stores nothing: no settings file, no history, no saved report.
-- Nothing keeps running after the window closes. Closing the window ends the scan and every
-  process the program started.
+- The program itself stores nothing: no settings file, no history, no saved report.
+- Closing the window ends the scan and every process the program started. This holds
+  without exception only where Windows lets the program put itself in a job object. Where
+  it does not, which can happen on a managed PC, a PowerShell process that is still being
+  started when the waits run out could outlive the window.
+  [Details](docs/PRIVACY.md#what-it-never-does)
 - With "Hide personal details" on, every word on screen comes from the program's own
   sentences and fixed lists. [Details](docs/PRIVACY.md#hide-personal-details)
 

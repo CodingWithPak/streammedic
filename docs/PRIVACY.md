@@ -5,8 +5,9 @@ in the [README](../README.md#what-it-never-does).
 
 ## What it never does
 
-- It changes nothing on the PC. Every command it runs is fixed in the code and
-  only reads.
+- The program itself changes no setting and writes no file. Every command it
+  runs is fixed in the code and only reads. One thing is not the program's own
+  doing: see "The PowerShell cache" below.
 - It sends nothing over a network. The only file it looks for is Windows
   PowerShell, under the system folder that Windows itself reports
   (`GetSystemDirectoryW`); no environment variable, such as `SystemRoot`, is
@@ -15,17 +16,35 @@ in the [README](../README.md#what-it-never-does).
   a server and a share, or any other) are used as text only and never looked
   up.
 - It needs no administrator rights and never asks for a password.
-- It stores nothing: no settings file, no history, no saved report.
-- Nothing keeps running after the window closes. Closing the window, even during
-  a scan, hides it at once, ends the scan, ends every PowerShell process the
-  tool started and confirms each has ended before the program exits. If a
-  PowerShell process is still being created at that moment, the program waits
-  for it (up to 10 seconds) and ends it as soon as it exists. Beyond those
-  waits, the program puts itself in a Windows job object when it starts (window
-  and text mode alike), so Windows itself ends every process the tool started
-  when the tool exits, however it exits. If Windows does not allow the job (for
-  example inside another job that forbids it), the tool still runs and the
-  waits remain the guard.
+- The program itself stores nothing: no settings file, no history, no saved
+  report.
+- Closing the window, even during a scan, hides it at once, ends the scan, ends
+  every PowerShell process the tool started and confirms each has ended before
+  the program exits. If a PowerShell process is still being created at that
+  moment, the program waits for it (up to 10 seconds) and ends it as soon as it
+  exists. Beyond those waits, the program puts itself in a Windows job object
+  when it starts (window and text mode alike), so Windows itself ends every
+  process the tool started when the tool exits, however it exits. This holds
+  only when Windows allows the job. If it does not (for example inside another
+  job that forbids it, as on some managed PCs), the tool still runs and the
+  waits are the only guard. Then a PowerShell process that is still being
+  created when both waits have run out could outlive the window. This has not
+  been seen, and it has not been tried on a PC that refuses the job object.
+
+## The PowerShell cache
+
+The program starts Windows PowerShell (`powershell.exe`) to read event logs and
+device status. Windows PowerShell keeps a cache of its own, the module analysis
+cache, in the user's profile (`%LOCALAPPDATA%\Microsoft\Windows\PowerShell`),
+and may update it whenever it runs, as it does for any program that uses it. The
+program does not write that file and does not choose what goes into it. The
+promises above say "the program itself" for this reason: they do not cover
+what Windows PowerShell does for itself.
+
+The program could tell PowerShell to use no cache, by setting the child
+process's `PSModuleAnalysisCachePath` to `NUL`. That was measured: a scan took
+about 2.7 seconds longer (median of three runs, 3.3 seconds against 6.0
+seconds). The program does not do it.
 
 ## Hide personal details
 

@@ -17,6 +17,19 @@ press the Publish button yourself.
   same code are the same file.
 - **Artifact**: a file or folder a workflow run keeps so you can download it.
 
+## Before the first release
+
+Do this once, before the first tag is pushed.
+
+1. **Protect the release tags.** On GitHub, open the repository's Settings, then Rules,
+   then Rulesets, and make a tag ruleset that applies to tags matching `v*`. Turn on
+   "Restrict updates" and "Restrict deletions". Leave the bypass list empty. Set the
+   ruleset to Active. Menu names can differ a little from what is written here; GitHub's
+   help page for "rulesets" is the final word. This is a required step, not an option:
+   the workflow compares the tag with the built commit at one moment, and only the
+   ruleset stops the tag from being moved before or after that moment. It also means a
+   tag cannot be deleted. Step 4 of the next section says what to do when a tag is wrong.
+
 ## Making a release
 
 1. Set the new version in `pyproject.toml` (the `version` line, three numbers
@@ -45,16 +58,24 @@ press the Publish button yourself.
      the tests, builds the installer, installs it on GitHub's machine, starts
      the installed program, uninstalls it and checks that nothing is left. It
      then keeps the installer, its checksum file and the installed program
-     folder as artifacts.
+     folder as artifacts. Their names end with the run attempt, for example
+     `installer-attempt-1`, so a second attempt of the same run never replaces
+     what the first one kept.
    - The second job checks that the tag still points at the commit that was
      built, and makes the draft release with the installer and its `.sha256`
-     file attached.
+     file attached. It downloads the installer from the artifact of the same
+     attempt, by the name the first job reported. The draft's notes say which
+     commit and which run attempt the installer came from.
 
    If a job fails, its message says why. The usual reasons are a tag that does
    not match the version, a tag on a commit that is not on `main`, or a test
    that fails, or the install check on GitHub's machine failing. Nothing is
-   published in any of these cases. To try again after fixing the cause,
-   delete the tag and push it again:
+   published in any of these cases. If the cause was not the tag itself, fix
+   it and choose Re-run all jobs on the run's page. If the tag itself is wrong,
+   the tag ruleset does not let you delete or move it. Either make a new
+   release under the next version number and leave the wrong tag unused, or,
+   as the repository's owner, set the ruleset to Disabled, delete the tag
+   and push it again as below, and set the ruleset to Active again at once:
 
    ```
    git push --delete origin v<version>
@@ -64,15 +85,44 @@ press the Publish button yourself.
 5. Before you publish, do the check in the next section.
 6. Open the draft on the Releases page, read it, and press Publish release.
 
+## Who can download the run's files
+
+The files a workflow run produces (the artifacts) can be downloaded by any
+signed-in GitHub user once the repository is public, before you have scanned
+them. This is accepted. They are built on GitHub's machine from the public
+source, so they hold nothing that the public source does not hold. Your scan
+is a confirmation of that. The gate against publishing something private is
+the leak scan that runs on every commit and push.
+
 ## The check before publishing
 
 Do all four parts. If any part does not match, do not publish.
 
 1. **Write down the commit and the digest.** On the run's summary page, find
-   the lines "Commit" and "SHA-256". The commit must be the one you meant to
-   release (`git rev-parse v<version>` on your PC shows the tag's commit).
+   the lines "Commit" and "SHA-256". The draft's notes name the same commit
+   and the run attempt. The commit must be the one you meant to release, and
+   the tag must point at it. Ask GitHub, not your own copy of the tag, because
+   your copy can be old and for an annotated tag the plain answer is the tag
+   object, not the commit:
+
+   ```
+   git ls-remote --tags origin "v<version>" "v<version>^{}"
+   ```
+
+   If the tag is annotated, the line that ends in `^{}` shows the commit. If
+   the tag is a plain one, there is only one line and it shows the commit. The
+   other way is to fetch the tag and ask Git for the commit under it:
+
+   ```
+   git fetch --force origin tag v<version>
+   git rev-parse "v<version>^{commit}"
+   ```
+
+   Either way, the commit must be the one on the run's summary page. Do this
+   check again just before you press Publish.
 2. **Scan the installed program folder on your PC.** On the run page, download
-   the artifact named `program-folder` and unpack it into a new, empty folder.
+   the artifact named `program-folder-attempt-<N>`, where `<N>` is the run
+   attempt named in the draft's notes, and unpack it into a new, empty folder.
    It is the folder the installer put on GitHub's machine, so it is what the
    installer puts on a PC. Run the leak scanner over that folder (from the
    scanner's own folder):
@@ -117,23 +167,19 @@ release.
    new release.
 
 If the second job says the tag now points at another commit than the one that
-was built, nothing was created. Check what the tag should be. Then delete the
-tag and push it again as in step 4 above, so that a new run builds the right
-commit.
+was built, nothing was created. Check what the tag should be. Then replace the
+tag as step 4 above describes (which needs the ruleset set to Disabled for that
+moment), or make a release under the next version number, so that a new run
+builds the right commit.
 
-## Two optional GitHub settings
+## One optional GitHub setting
 
-Both are set once, in the repository's Settings on GitHub. Menu names can
-differ a little from what is written here; GitHub's own help pages for "rulesets"
-and "immutable releases" are the final word.
-
-1. **Tag protection.** Make a tag ruleset for tags that match `v*` and restrict
-   who may delete or move them. This stops a release tag from being moved to
-   another commit after the fact.
-2. **Immutable releases.** Turn this on under the repository's release
-   settings, before you publish your first release (it applies only to
-   releases published afterwards). Once a release is published, its files and
-   its tag can no longer be changed or deleted, even by you.
+**Immutable releases.** Turn this on in the repository's Settings, under the
+release settings, before you publish your first release (it applies only to
+releases published afterwards). Once a release is published, its files and its
+tag can no longer be changed or deleted, even by you. Menu names can differ a
+little from what is written here; GitHub's own help page for "immutable
+releases" is the final word.
 
 ## What the workflow never does
 

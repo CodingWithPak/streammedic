@@ -54,7 +54,10 @@ The program has run on one real PC and in Windows Sandbox. That leaves unknown:
 - A domain-joined PC.
 - A real "access denied" or missing event log (covered by stubs run through real PowerShell
   only).
-- A PC where the tool's process is already inside a job object that forbids nesting.
+- A PC where the tool's process is already inside a job object that forbids nesting. There
+  the waits are the only guard, and a PowerShell process still being created when both
+  waits run out could outlive the window (stated in
+  [docs/PRIVACY.md](docs/PRIVACY.md#what-it-never-does)).
 - A device that really reports a problem code, seen in the window (covered by stubs and by
   the real command on absent devices).
 
@@ -90,8 +93,9 @@ point:
 - **PowerShell's module search is limited, not closed.** The child gets a module path of
   the PowerShell home's modules folder only (taken on 2026-12-03, once declined); Windows
   PowerShell itself adds the Program Files modules folder, which Windows reports. Its module
-  cache stays at the default place: pointing it at `NUL` was measured and made the scan
-  about 2.7 seconds slower (median of three runs, 3.3 s against 6.0 s).
+  cache stays at the default place, so Windows PowerShell may update that cache in the
+  user's profile when it runs. Pointing it at `NUL` was measured and made the scan about
+  2.7 seconds slower (median of three runs, 3.3 s against 6.0 s), and is not done.
 - **Program names are shown in lower case** when names are shown, for the same reason.
 - **The date of an unexpected shutdown** is the date Windows recorded it, which is the next
   start; the line says "recorded on".
@@ -171,7 +175,10 @@ Later:
 
 ## Ground rules to keep
 
-- Read only. No network. Nothing written during a scan. No administrator rights.
+- Read only. No network. The program itself writes no file and changes no setting during
+  a scan; Windows PowerShell, which it starts to read, may update its own module cache
+  (stated in [docs/PRIVACY.md](docs/PRIVACY.md#the-powershell-cache)). No administrator
+  rights.
 - Every PowerShell command is a fixed constant; nothing is interpolated into it.
 - PowerShell starts with an environment made for it (`powershell.child_environment`): the
   parent's module path and module cache setting are never passed on.
@@ -184,4 +191,5 @@ Later:
   (`verdict`, `messages`); the order of checks and findings and which rows stay open live
   in `listing`. `tests/shape_test.py` holds this; a new window module is added to its
   `VIEWS`.
-- Closing the window ends every process the tool started.
+- Closing the window ends every process the tool started, except in the gap recorded under
+  "Not yet verified": where Windows refuses the job object, the waits are the only guard.
