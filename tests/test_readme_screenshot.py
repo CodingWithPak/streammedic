@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+import test_views_agree as views
 from builders import all_texts
 from identities import HOME, SAM_VALUES
 
@@ -57,6 +58,41 @@ def test_the_picture_has_all_four_checks_and_a_red_finding():
 
 def test_the_records_are_fixed():
     assert picture.invented_answers() == picture.invented_answers()
+
+
+# --- the pictures show a state a default scan can show ---------------------
+
+
+def _default_scan() -> scan.Scan:
+    """The invented answers as a real scan at the fixture's time keeps them."""
+    answers = picture.invented_answers()
+    return scan.Scan(tuple(scan.CHECKS), answers, picture.SCAN_TIME)
+
+
+def test_the_fixture_has_a_fixed_scan_time():
+    assert picture.SCAN_TIME.utcoffset() is not None
+    assert picture.invented_scan().taken == picture.SCAN_TIME
+
+
+@pytest.mark.parametrize("hidden", [True, False], ids=["hidden", "shown"])
+def test_the_picture_shows_what_the_default_view_shows(qapp, hidden):
+    """The window the pictures are grabbed from, against the default view.
+
+    The default view is text mode's, with "Show all results" off, of a
+    scan taken at the fixture's time: what a person would see.
+    """
+    in_picture, _ = views.window_texts(qapp, picture.invented_scan(), hidden)
+    by_default, _ = views.text_mode(_default_scan(), hidden)
+    assert in_picture == by_default
+
+
+@pytest.mark.parametrize("hidden", [True, False], ids=["hidden", "shown"])
+def test_the_default_view_leaves_none_of_the_fixture_out(hidden):
+    # Every finding in the fixture is recent enough for the default view,
+    # so the pictures need no "Show all results" to be reachable.
+    report = scan.report_of(_default_scan(), hidden).shown()
+    assert [r.dropped for r in report.results] == [0] * len(report.results)
+    assert all(r.findings for r in report.results)
 
 
 def test_the_script_imports_nothing_that_scans():

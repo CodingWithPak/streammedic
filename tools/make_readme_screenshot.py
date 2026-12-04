@@ -17,6 +17,7 @@ import hashlib
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from pchealth import scan
@@ -37,6 +38,10 @@ FREEZING_PROGRAM = "pixel-forge.exe"
 SERVICE = "Northwind Sync Service"
 WEBCAM = "Contoso HD Webcam"
 DRIVE_GIB = 1024**3
+# When the invented scan was taken. The default view leaves out findings
+# from more than seven days before it, so every invented event that a
+# finding's date comes from lies inside that week.
+SCAN_TIME = datetime(2026, 11, 20, 21, 0, tzinfo=timezone.utc)
 
 
 def _stamp(day: int, hour: int, minute: int = 0) -> str:
@@ -97,7 +102,9 @@ def crash_records() -> list[dict]:
 
 
 def service_records() -> list[dict]:
-    return [_service_failure(day, 9) for day in range(2, 11)]
+    # Nine failures from Nov 10 to Nov 18: the latest is inside the week
+    # before the scan, so the default view shows the finding.
+    return [_service_failure(day, 9) for day in range(10, 19)]
 
 
 def device_records() -> list[dict]:
@@ -143,8 +150,12 @@ def invented_answers() -> tuple[PsResult, ...]:
 
 
 def invented_scan() -> scan.Scan:
-    """A finished scan of the invented PC, built without asking Windows."""
-    return scan.Scan(tuple(scan.CHECKS), invented_answers())
+    """A finished scan of the invented PC, built without asking Windows.
+
+    It carries ``SCAN_TIME``, so the window leaves out older findings
+    exactly as it does after a real scan.
+    """
+    return scan.Scan(tuple(scan.CHECKS), invented_answers(), SCAN_TIME)
 
 
 def _use_windows_fonts() -> None:
