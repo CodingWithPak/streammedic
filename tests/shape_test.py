@@ -40,6 +40,7 @@ CORE = (
     "pchealth.devicemaker",
     "pchealth.devicetext",
     "pchealth.listing",
+    "pchealth.listmatch",
     "pchealth.lookback",
     "pchealth.messages",
     "pchealth.model",
@@ -57,8 +58,10 @@ CORE = (
 # The window is named module by module so its theme can be left out: the
 # theme holds colours, sizes, face names and the Qt style sheet, none of
 # them words a user reads. tests/test_shape_settings.py fails when a
-# window module is missing here.
+# module under src/pchealth is in none of CORE, VIEWS or its own list of
+# modules that are neither.
 VIEWS = (
+    "pchealth.__main__",
     "pchealth.textview",
     "pchealth.window.app",
     "pchealth.window.findings",
@@ -68,7 +71,14 @@ VIEWS = (
     "pchealth.window.workingmark",
 )
 # Top-level names a core module may never import. Example: ("tkinter",).
-FORBIDDEN_IN_CORE = ("PySide6",)
+# A name covers its submodules, so "pchealth.window" also keeps the theme
+# and the window package itself out of the core.
+FORBIDDEN_IN_CORE = (
+    "PySide6",
+    "pchealth.__main__",
+    "pchealth.textview",
+    "pchealth.window",
+)
 # The least number of words that makes a string a sentence.
 MIN_WORDS = 4
 # Sentences allowed in more than one file, each with the reason. Example:
