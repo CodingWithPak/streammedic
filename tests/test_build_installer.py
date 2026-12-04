@@ -40,14 +40,27 @@ def test_the_installer_facts_come_from_the_one_definition():
 def test_every_fact_and_the_source_folder_is_a_definition(tmp_path):
     read = facts()
     source = tmp_path / "program"
-    assert bi.definitions(read, source) == [
+    assets = ROOT / "src" / "pchealth" / "assets"
+    assert bi.definitions(read, ROOT, source) == [
         f"/DReleaseVersion={read.release.version}",
         f"/DDisplayName={read.release.display_name}",
         f"/DTaskbarId={read.taskbar_id}",
         f"/DInstallerId={read.installer_id}",
         f"/DMutexName={read.mutex_name}",
         f"/DSourceFolder={source}",
+        f"/DSetupIcon={assets / 'pchealth.ico'}",
+        f"/DWizardLogo={assets / 'logo-256.png'}",
     ]
+
+
+def test_the_logo_files_are_the_programs_own_and_exist():
+    from pchealth.assets import logo
+    from pchealth.window import app
+
+    assert ROOT / bi.SETUP_ICON == app.ICON_PATH
+    assert ROOT / bi.WIZARD_LOGO == logo.PREVIEW_PATH
+    assert (ROOT / bi.SETUP_ICON).is_file()
+    assert (ROOT / bi.WIZARD_LOGO).is_file()
 
 
 def test_the_installer_is_named_from_the_display_name_and_version():

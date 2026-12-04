@@ -48,6 +48,11 @@ from buildtools.facts import (  # noqa: E402
 )
 
 SCRIPT = Path("packaging") / "installer.iss"
+# The program's own icon becomes the setup file's icon; its square
+# 256-pixel preview fills the wizard's small image (Inno Setup takes .bmp
+# or .png there, not .ico).
+SETUP_ICON = bp.ICON
+WIZARD_LOGO = bp.ICON.parent / "logo-256.png"
 INSTALLER_FOLDER = "installer"
 COMPILER = "ISCC.exe"
 INNO_FOLDER = "Inno Setup 6"
@@ -141,8 +146,12 @@ def installer_folder(dist: Path) -> Path:
     return dist / INSTALLER_FOLDER
 
 
-def definitions(facts: InstallerFacts, source: Path) -> list[str]:
-    """The ``/D`` definitions the installer script requires, as data."""
+def definitions(facts: InstallerFacts, root: Path, source: Path) -> list[str]:
+    """The ``/D`` definitions the installer script requires, as data.
+
+    Files are passed as full paths, so the compiler never resolves them
+    against the script's own folder.
+    """
     values = {
         "ReleaseVersion": facts.release.version,
         "DisplayName": facts.release.display_name,
@@ -150,6 +159,8 @@ def definitions(facts: InstallerFacts, source: Path) -> list[str]:
         "InstallerId": facts.installer_id,
         "MutexName": facts.mutex_name,
         "SourceFolder": str(source),
+        "SetupIcon": str(root / SETUP_ICON),
+        "WizardLogo": str(root / WIZARD_LOGO),
     }
     return [f"/D{name}={value}" for name, value in values.items()]
 
@@ -165,7 +176,7 @@ def compiler_command(
     stem = Path(installer_name(facts.release)).stem
     return [
         str(compiler),
-        *definitions(facts, source),
+        *definitions(facts, root, source),
         f"/O{output}",
         f"/F{stem}",
         str(root / SCRIPT),

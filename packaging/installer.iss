@@ -2,7 +2,8 @@
 ;
 ; It holds no facts of its own. build_installer.py passes every name,
 ; identifier and the version as /D definitions, read from
-; src/pchealth/release_facts.py and pyproject.toml, and chooses the output
+; src/pchealth/release_facts.py and pyproject.toml, passes the logo files
+; and the program folder as full paths, and chooses the output
 ; folder and file name with /O and /F. Compile it through that script:
 ;
 ;     python build_installer.py
@@ -28,6 +29,12 @@
 #endif
 #ifndef SourceFolder
   #error SourceFolder is not defined: compile with build_installer.py
+#endif
+#ifndef SetupIcon
+  #error SetupIcon is not defined: compile with build_installer.py
+#endif
+#ifndef WizardLogo
+  #error WizardLogo is not defined: compile with build_installer.py
 #endif
 
 [Setup]
@@ -64,6 +71,11 @@ VersionInfoVersion={#ReleaseVersion}
 VersionInfoProductName={#DisplayName}
 VersionInfoCompany=
 VersionInfoCopyright=
+
+; The program's logo: the setup file's icon, and the small square image
+; in the wizard's top corner.
+SetupIconFile={#SetupIcon}
+WizardSmallImageFile={#WizardLogo}
 
 [Messages]
 WinVersionTooLowError=This program needs Windows 11. This PC runs an older version of Windows, so nothing was installed.

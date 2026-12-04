@@ -76,7 +76,7 @@ def test_every_definition_is_required_and_used():
     names = [
         argument[2:].partition("=")[0]
         for argument in bi.definitions(
-            bi.read_installer_facts(ROOT), ROOT / "x"
+            bi.read_installer_facts(ROOT), ROOT, ROOT / "x"
         )
     ]
     for name in names:
@@ -187,6 +187,12 @@ def test_the_file_properties_carry_version_and_name_and_no_company():
     assert directives["VersionInfoCopyright"] == ""
     for name in ("AppPublisher", "AppCopyright", "AppContact"):
         assert name not in directives, name
+
+
+def test_the_setup_file_and_wizard_show_the_programs_logo():
+    directives = setup()
+    assert directives["SetupIconFile"] == "{#SetupIcon}"
+    assert directives["WizardSmallImageFile"] == "{#WizardLogo}"
 
 
 def test_the_shortcuts_start_the_program_the_build_makes(tmp_path):
