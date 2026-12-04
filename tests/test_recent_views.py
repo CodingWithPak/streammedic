@@ -400,7 +400,7 @@ def test_show_all_in_text_mode_keeps_the_name_hidden(monkeypatch):
     out = io.StringIO()
     assert entry.main(["--text", "--show-all"], out, checks=checks) == 0
     text = out.getvalue()
-    assert "A service keeps stopping" in text
+    assert "A service keeps crashing" in text
     assert "Garage" not in text and "Wren" not in text
 
 
@@ -410,7 +410,7 @@ def test_show_all_in_the_window_keeps_the_name_hidden(qapp, make):
     h.open_all(window)
     joined = every_text(window)
     assert window.switch.isChecked()
-    assert "A service keeps stopping" in joined
+    assert "A service keeps crashing" in joined
     assert "Garage" not in joined and "Wren" not in joined
 
 

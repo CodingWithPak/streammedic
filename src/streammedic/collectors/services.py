@@ -37,6 +37,15 @@ PROPERTY_COUNT = 2
 # the failed start (see the rules).
 START_TIMEOUT_EVENT = 7009
 START_FAILED_EVENT = 7000
+# "The service terminated unexpectedly" (7031 with a recovery action
+# configured, 7034 without one).
+UNEXPECTED_STOP_EVENTS = (7031, 7034)
+# "The service terminated with the following error": 7023 gives a
+# Windows error, 7024 an error code of the service's own. Either code is
+# the second property, written as an insertion string such as ``%%50``.
+ERROR_STOP_EVENT = 7023
+SERVICE_ERROR_STOP_EVENT = 7024
+ERROR_POSITION = 1
 # The event-number lists in COMMAND, in the order they appear.
 EVENT_QUERIES = (EVENT_IDS,)
 # Each property is returned cut to MAX_TEXT_CHARS characters. The full

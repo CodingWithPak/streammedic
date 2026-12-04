@@ -1,7 +1,12 @@
 """Rules for the stopping-services check.
 
 A service is a background program Windows runs for you. One that
-fails again and again is worth fixing.
+stops again and again is worth a look. Windows records three kinds of
+stop: it crashed (terminated unexpectedly), it did not start, or it
+reported an error and stopped. A finding's level comes from the count
+of all its incidents, whatever their kinds; its words say which kinds
+Windows recorded. A record in the exemption table
+(``serviceexemptions``) is not an incident.
 
 Each finding's own text names a service only by the spelling of the
 fixed list in ``servicenames``; any other service is "a service". The
@@ -12,17 +17,25 @@ findings that name each service as Windows gives it are kept apart, in
 from __future__ import annotations
 
 import dataclasses
+import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from enum import Enum
 
 from streammedic.collectors.services import (
+    ERROR_POSITION,
+    ERROR_STOP_EVENT,
     NAME_POSITION,
+    SERVICE_ERROR_STOP_EVENT,
     START_FAILED_EVENT,
     START_TIMEOUT_EVENT,
+    UNEXPECTED_STOP_EVENTS,
 )
 from streammedic.model import CheckResult, Finding, Severity
 from streammedic.powershell import PsResult
-from streammedic.servicenames import known_service
+from streammedic.serviceexemptions import is_exempt
+from streammedic.servicenames import WINDOWS_SERVICES, known_service
 from streammedic.rules._common import (
     LOOK_BACK_DAYS,
     clean_text,
@@ -89,6 +102,92 @@ _MEANS_MERGED = (
     "failed a few times. Anything that relies on them can "
     "misbehave now and then."
 )
+# Said when every incident is a reported error: Windows recorded the
+# reason the service gave, not that anything is broken.
+_MEANS_ERROR_ONE = (
+    "The service reported an error and stopped. This matters if "
+    "something that uses it is misbehaving."
+)
+_MEANS_ERROR_MANY = (
+    "The services reported an error and stopped. This matters if "
+    "something that uses them is misbehaving."
+)
+
+
+class Kind(Enum):
+    """What Windows recorded about one stop of a service."""
+
+    CRASHED = "terminated unexpectedly"
+    DID_NOT_START = "failed to start or timed out"
+    REPORTED_ERROR = "terminated with an error it reported"
+
+
+# The one table from event number to kind.
+_KIND_OF_EVENT = {
+    **{event: Kind.CRASHED for event in UNEXPECTED_STOP_EVENTS},
+    START_FAILED_EVENT: Kind.DID_NOT_START,
+    START_TIMEOUT_EVENT: Kind.DID_NOT_START,
+    ERROR_STOP_EVENT: Kind.REPORTED_ERROR,
+    SERVICE_ERROR_STOP_EVENT: Kind.REPORTED_ERROR,
+}
+# The order in which kinds are named in a sentence.
+_KIND_ORDER = (Kind.CRASHED, Kind.DID_NOT_START, Kind.REPORTED_ERROR)
+# The words for each kind: after "keeps" in a title, and in a found line.
+_TITLE_VERB = {
+    Kind.CRASHED: "crashing",
+    Kind.DID_NOT_START: "failing to start",
+    Kind.REPORTED_ERROR: "reporting an error and stopping",
+}
+_FOUND_VERB = {
+    Kind.CRASHED: "crashed",
+    Kind.DID_NOT_START: "failed to start",
+    Kind.REPORTED_ERROR: "reported an error and stopped",
+}
+# The title's verb when the incidents are of more than one kind.
+_MIXED_TITLE_VERB = "stopping"
+
+# A whole error insertion string as Windows writes it: ``%%50``.
+_ERROR_INSERT = re.compile(r"%%(0|[1-9][0-9]{0,9})")
+# A Win32 error in its HRESULT form, 0x8007xxxx (HRESULT_FROM_WIN32).
+_WIN32_HRESULT = 0x80070000
+_LARGEST_CODE = 0xFFFFFFFF
+
+_WINDOWS_SERVICES = frozenset(WINDOWS_SERVICES)
+
+
+def record_kind(event_id: object) -> Kind | None:
+    """The kind of stop a record with ``event_id`` is, or None."""
+    number = whole_number(event_id)
+    return None if number is None else _KIND_OF_EVENT.get(number)
+
+
+def error_code(record: dict) -> int | None:
+    """The error code in a record's second property, or None.
+
+    Only a whole, uncut ``%%<decimal>`` value is read; the HRESULT form
+    of a Win32 error (0x8007xxxx) is read as that Win32 code. Anything
+    else, missing, malformed or cut, is None and so never exempt.
+    """
+    props = record.get("props")
+    lens = record.get("lens")
+    if not isinstance(props, list) or not isinstance(lens, list):
+        return None
+    if ERROR_POSITION >= min(len(props), len(lens)):
+        return None
+    value = props[ERROR_POSITION]
+    if not isinstance(value, str):
+        return None
+    if whole_number(lens[ERROR_POSITION]) != len(value):
+        return None
+    found = _ERROR_INSERT.fullmatch(value)
+    if found is None:
+        return None
+    code = int(found.group(1))
+    if code > _LARGEST_CODE:
+        return None
+    if code & 0xFFFF0000 == _WIN32_HRESULT:
+        return code & 0xFFFF
+    return code
 
 
 @dataclass
@@ -98,28 +197,39 @@ class _Tally:
     events: list[tuple[int, datetime]] = field(default_factory=list)
 
     @property
-    def moments(self) -> list[datetime]:
-        return failures(self.events)
+    def incidents(self) -> list[tuple[int, datetime]]:
+        return incidents(self.events)
 
     @property
     def count(self) -> int:
-        return len(self.moments)
+        return len(self.incidents)
 
     @property
     def latest(self) -> datetime:
-        return max(self.moments)
+        return max(moment for _event, moment in self.incidents)
+
+    @property
+    def kinds(self) -> Counter:
+        return Counter(record_kind(event) for event, _ in self.incidents)
+
+    @property
+    def windows(self) -> bool:
+        """True for a service on the fixed list of Windows services."""
+        return self.known in _WINDOWS_SERVICES
 
 
-def failures(events: list[tuple[int, datetime]]) -> list[datetime]:
-    """The moment of each failure of one service, from its events.
+def incidents(
+    events: list[tuple[int, datetime]],
+) -> list[tuple[int, datetime]]:
+    """Each incident of one service, from its events: (event, moment).
 
     A 7009 and a 7000 within ``START_PAIR_SECONDS`` of each other are
     one failed start, dated by the first. Each event pairs at most once;
-    every other event is a failure of its own.
+    every other event is an incident of its own.
     """
     window = timedelta(seconds=START_PAIR_SECONDS)
     pair = {START_TIMEOUT_EVENT, START_FAILED_EVENT}
-    moments: list[datetime] = []
+    found: list[tuple[int, datetime]] = []
     waiting: tuple[int, datetime] | None = None
     for event_id, moment in sorted(events, key=lambda event: event[1]):
         if (
@@ -130,10 +240,10 @@ def failures(events: list[tuple[int, datetime]]) -> list[datetime]:
         ):
             waiting = None
             continue
-        moments.append(moment)
+        found.append((event_id, moment))
         if event_id in pair:
             waiting = (event_id, moment)
-    return moments
+    return found
 
 
 def _raw_name(record: dict) -> object:
@@ -178,7 +288,10 @@ def _known(record: dict) -> str | None:
     return known_service(_raw_name(record))
 
 
-def _steps(names: list[str], many: bool) -> tuple[str, ...]:
+def _steps(
+    names: list[str], many: bool, windows: bool = False
+) -> tuple[str, ...]:
+    """The steps; ``windows`` true leaves out reinstalling software."""
     steps = [
         (
             "Restart the PC, which gives the services a clean start."
@@ -191,13 +304,14 @@ def _steps(names: list[str], many: bool) -> tuple[str, ...]:
         if keyword in lowered:
             steps.extend(extra)
     steps.append("Install any waiting Windows updates, then restart again.")
-    steps.append(
-        "If any of these services belong to software you installed, "
-        "reinstall that software from the maker's website."
-        if many
-        else "If the service belongs to software you installed, "
-        "reinstall that software from the maker's website."
-    )
+    if not windows:
+        steps.append(
+            "If any of these services belong to software you installed, "
+            "reinstall that software from the maker's website."
+            if many
+            else "If the service belongs to software you installed, "
+            "reinstall that software from the maker's website."
+        )
     return tuple(steps)
 
 
@@ -205,35 +319,63 @@ def _severity(count: int) -> Severity:
     return Severity.BAD if count >= BAD_AT else Severity.WARN
 
 
+def _present(kinds: Counter) -> list[Kind]:
+    return [kind for kind in _KIND_ORDER if kinds[kind]]
+
+
+def _title(subject: str, kinds: Counter, many: bool) -> str:
+    """ "<subject> keeps crashing", or "keeps stopping" for mixed kinds."""
+    present = _present(kinds)
+    verb = _TITLE_VERB[present[0]] if len(present) == 1 else _MIXED_TITLE_VERB
+    return f"{subject} {'keep' if many else 'keeps'} {verb}"
+
+
+def _what_happened(kinds: Counter, many: bool) -> str:
+    """ "crashed 3 times", or the count of each kind when mixed."""
+    present = _present(kinds)
+    if len(present) == 1:
+        (kind,) = present
+        count = kinds[kind]
+        return f"{_FOUND_VERB[kind]} {in_all(count) if many else times(count)}"
+    parts = [f"{_FOUND_VERB[kind]} {times(kinds[kind])}" for kind in present]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _found(what: str, latest: datetime) -> str:
+    """The found line: what happened, then the period and latest date."""
+    return f"{what} in the last {LOOK_BACK_DAYS} days{most_recently(latest)}."
+
+
+def _means(kinds: Counter, many: bool) -> str:
+    if _present(kinds) == [Kind.REPORTED_ERROR]:
+        return _MEANS_ERROR_MANY if many else _MEANS_ERROR_ONE
+    return _MEANS_MANY if many else _MEANS_ONE
+
+
 def _finding(name: str, tally: _Tally) -> Finding:
     """One service by ``name``: the list's spelling, or Windows' own."""
+    kinds = tally.kinds
     return Finding(
         severity=_severity(tally.count),
-        title=f"{name} keeps stopping",
-        found=(
-            f"{name} failed {times(tally.count)} in the last "
-            f"{LOOK_BACK_DAYS} days{most_recently(tally.latest)}."
-        ),
-        means=_MEANS_ONE,
-        do=_steps([name], many=False),
+        title=_title(name, kinds, many=False),
+        found=_found(f"{name} {_what_happened(kinds, False)}", tally.latest),
+        means=_means(kinds, many=False),
+        do=_steps([name], many=False, windows=tally.windows),
         latest=tally.latest,
     )
 
 
 def _unknown_finding(tallies: list[_Tally]) -> Finding:
     """Every unlisted service of one severity, without a name."""
-    total = sum(t.count for t in tallies)
+    kinds = sum((t.kinds for t in tallies), Counter())
     latest = max(t.latest for t in tallies)
     many = len(tallies) > 1
     subject = f"{len(tallies)} services" if many else "A service"
     return Finding(
         severity=_severity(min(t.count for t in tallies)),
-        title=f"{subject} {'keep' if many else 'keeps'} stopping",
-        found=(
-            f"{subject} failed {in_all(total) if many else times(total)} "
-            f"in the last {LOOK_BACK_DAYS} days{most_recently(latest)}."
-        ),
-        means=_MEANS_MANY if many else _MEANS_ONE,
+        title=_title(subject, kinds, many),
+        found=_found(f"{subject} {_what_happened(kinds, many)}", latest),
+        means=_means(kinds, many),
         do=_steps([], many=many),
         latest=latest,
     )
@@ -285,7 +427,7 @@ def _merged_finding(
             f"{text}{most_recently(latest)}."
         ),
         means=_MEANS_MERGED,
-        do=_steps(names, many=True),
+        do=_steps(names, many=True, windows=all(t.windows for t in tallies)),
         latest=latest,
     )
 
@@ -326,6 +468,9 @@ def evaluate(collected: PsResult) -> CheckResult:
         moment = parse_time(record.get("time"))
         event_id = whole_number(record.get("id"))
         if name is None or identity is None or moment is None:
+            continue
+        # A record in the exemption table is not an incident.
+        if is_exempt(_known(record), event_id, error_code(record)):
             continue
         # The only tally key: the digest the collector made of the
         # whole, exact name.

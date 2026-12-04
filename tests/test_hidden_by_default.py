@@ -16,7 +16,7 @@ INVENTED = "Tamsin Courier"
 def test_the_one_argument_render_hides_names():
     records = [service_failure(INVENTED, day) for day in (10, 11, 12)]
     text = textview.render_report(Report((services.evaluate(ok(records)),)))
-    assert "A service keeps stopping" in text
+    assert "A service keeps crashing" in text
     assert INVENTED not in text
 
 

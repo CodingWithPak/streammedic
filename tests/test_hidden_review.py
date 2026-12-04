@@ -185,6 +185,6 @@ def test_the_service_sentence_reads_in_natural_order():
     records = [service_failure("Windows Audio", 19)] * 11
     (item,) = services.evaluate(ok(records)).findings
     assert item.found == (
-        "Windows Audio failed 11 times in the last 30 days, most recently "
+        "Windows Audio crashed 11 times in the last 30 days, most recently "
         "on Nov 19, 2026."
     )

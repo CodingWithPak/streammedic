@@ -166,7 +166,13 @@ def test_the_service_name_comes_from_the_right_property(event_id):
         for d in (1, 2, 3)
     ]
     (item,) = evaluate(ok(records)).findings
-    assert item.title == "Example Service keeps stopping"
+    # The title says what Windows recorded (ticket 50).
+    words = {
+        services.Kind.CRASHED: "keeps crashing",
+        services.Kind.DID_NOT_START: "keeps failing to start",
+        services.Kind.REPORTED_ERROR: "keeps reporting an error and stopping",
+    }[services.record_kind(event_id)]
+    assert item.title == f"Example Service {words}"
 
 
 def test_a_timeout_in_the_first_property_is_not_the_name():
@@ -264,7 +270,7 @@ def test_bad_services_stay_one_each():
 
 def test_one_warning_service_alone_is_not_merged():
     (item,) = evaluate(ok(failures(4, "Alpha Service"))).findings
-    assert item.title == "Alpha Service keeps stopping"
+    assert item.title == "Alpha Service keeps crashing"
 
 
 def test_a_long_list_of_names_is_cut_short():

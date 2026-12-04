@@ -62,7 +62,10 @@ MAPS_RECORDS = _many(
     ),
 )
 ORCHESTRATOR_RECORDS = _many(
-    7023, ORCHESTRATOR, "%%2149884192", ("12-03T07:53", "12-03T07:42", "11-23T12:47")
+    7023,
+    ORCHESTRATOR,
+    "%%2149884192",
+    ("12-03T07:53", "12-03T07:42", "11-23T12:47"),
 )
 AUDIO_RECORDS = [
     service_record(when, 7031, [AUDIO, count])

@@ -52,6 +52,7 @@ CORE = (
     "streammedic.rules",
     "streammedic.running",
     "streammedic.scan",
+    "streammedic.serviceexemptions",
     "streammedic.servicenames",
     "streammedic.textlimit",
     "streammedic.verdict",

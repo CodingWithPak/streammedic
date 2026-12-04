@@ -156,7 +156,9 @@ def test_sandbox_records_give_only_the_luafv_failed_starts():
 
 
 def test_sandbox_maps_record_is_exempt():
-    maps_only = [r for r in owner.SANDBOX_RECORDS if r["props"][0] == owner.MAPS]
+    maps_only = [
+        r for r in owner.SANDBOX_RECORDS if r["props"][0] == owner.MAPS
+    ]
     assert len(maps_only) == 1
     many = [{**maps_only[0], "time": at(i)} for i in range(services.BAD_AT)]
     assert services.evaluate(ok(many)).findings == ()
@@ -425,7 +427,12 @@ def rows_without_evidence(source: str) -> list[int]:
 
 def test_every_row_has_an_evidence_comment():
     source = TABLE_SOURCE.read_text(encoding="utf-8")
-    assert source.count("Exemption(") - 1 == len(serviceexemptions.EXEMPTIONS)
+    rows = [
+        line
+        for line in source.splitlines()
+        if line.strip().startswith("Exemption(")
+    ]
+    assert len(rows) == len(serviceexemptions.EXEMPTIONS)
     assert rows_without_evidence(source) == []
 
 
@@ -503,9 +510,7 @@ def test_two_unlisted_parts_of_windows_are_one_nameless_finding():
 
 
 def test_the_same_program_outside_windows_folders_is_a_program():
-    records = [
-        {**r, "system": False} for r in system_crashes("zqhelper.exe")
-    ]
+    records = [{**r, "system": False} for r in system_crashes("zqhelper.exe")]
     (hidden,) = crashes.evaluate(ok(records)).shown(hidden=True).findings
     assert hidden.title == "A program keeps crashing"
 
@@ -516,9 +521,7 @@ def test_a_tool_in_system32_stays_a_tool():
 
 
 def nameless_part_scan():
-    checks = test_scan.fake_checks(
-        crashes=ok(system_crashes("zqhelper.exe"))
-    )
+    checks = test_scan.fake_checks(crashes=ok(system_crashes("zqhelper.exe")))
     return scan.Scan(checks, scan.collect_all(checks))
 
 
