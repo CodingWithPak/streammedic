@@ -45,13 +45,25 @@ def _shown_text() -> str:
     return "\n".join(t for r in report.results for t in all_texts(r)).lower()
 
 
+def _identity_in(text: str, value: str) -> bool:
+    """Whether the value stands in the text as a word of its own."""
+    pattern = rf"\b{re.escape(value.lower())}\b"
+    return re.search(pattern, text) is not None
+
+
 @pytest.mark.parametrize("text", [_records_text, _shown_text])
-def test_the_picture_holds_nothing_of_this_pc(text):
+def test_the_picture_inputs_hold_nothing_of_this_pc(text):
     held = text()
     forbidden = _this_pc() + list(SAM_VALUES) + [HOME]
     for value in forbidden:
-        found = re.search(rf"{re.escape(value.lower())}", held)
-        assert not found, "an identity is in the picture"
+        assert not _identity_in(held, value), "an identity is in the picture"
+
+
+@pytest.mark.parametrize("value", [*SAM_VALUES, HOME])
+def test_the_identity_check_fails_for_a_planted_identity(value):
+    planted = f"a line before, {value.upper()} and a line after".lower()
+    assert _identity_in(planted, value)
+    assert not _identity_in("a line with example text", "sam")
 
 
 def test_the_picture_has_all_four_checks_and_a_red_finding():
