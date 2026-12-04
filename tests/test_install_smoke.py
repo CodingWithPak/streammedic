@@ -4,15 +4,19 @@ Nothing here installs anything: ``FakeSystem`` keeps a pretend file
 system and registry in memory, and each test breaks one thing in it.
 """
 
+import dataclasses
+import io
 import re
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
+from builders import ok
 
 import install_smoke as smoke
-from pchealth import release_facts
+from pchealth import __main__ as entry
+from pchealth import release_facts, scan
 from test_start_route import ROOT
 
 FACTS = smoke.read_facts()
@@ -25,7 +29,18 @@ PLACES = smoke.Places(
     program_name="App.exe",
 )
 INSTALLER = BASE / "download" / "setup.exe"
-GOOD_TEXT = "Scan finished: 4 of 4 checks ran.\n"
+CHECK_NAMES = tuple(check.name for check in scan.CHECKS)
+
+
+def program_text(ran, total, names=CHECK_NAMES):
+    """Text-mode output: the verdict line, then one heading per check."""
+    lines = [f"Verdict: Green. Nothing needs attention. {ran} of {total}"]
+    lines[0] += " checks ran."
+    lines += [f"{name}: Nothing to report." for name in names]
+    return "\n".join(lines) + "\n"
+
+
+GOOD_TEXT = program_text(len(CHECK_NAMES), len(CHECK_NAMES))
 
 
 class FakeSystem(smoke.System):
@@ -176,6 +191,15 @@ def test_the_facts_are_the_projects_not_typed_here():
         assert fact not in source, fact
 
 
+def test_the_checks_are_read_from_the_checkout_not_typed_here():
+    assert FACTS.check_names == CHECK_NAMES
+    source = (ROOT / "install_smoke.py").read_text(encoding="utf-8")
+    for name in CHECK_NAMES:
+        assert repr(name) not in source and f'"{name}"' not in source
+    count = len(CHECK_NAMES)
+    assert f"{count} of {count}" not in source
+
+
 # --- the happy path -------------------------------------------------------
 
 
@@ -304,6 +328,42 @@ def test_output_without_the_checks_ran_line_fails(tmp_path):
 
 def test_fewer_checks_run_than_planned_fails(tmp_path):
     assert "3 of 4" in failure(tmp_path, text="3 of 4 checks ran\n")
+
+
+@pytest.mark.parametrize("count", [0, len(CHECK_NAMES) - 1])
+def test_all_ran_of_another_number_of_checks_fails(tmp_path, count):
+    said = failure(tmp_path, text=program_text(count, count))
+    assert f"{count} of {count}" in said
+    assert f"has {len(CHECK_NAMES)} checks" in said
+
+
+@pytest.mark.parametrize("missing", CHECK_NAMES)
+def test_output_without_one_checks_heading_fails_and_names_it(
+    tmp_path, missing
+):
+    names = [name for name in CHECK_NAMES if name != missing]
+    count = len(CHECK_NAMES)
+    said = failure(tmp_path, text=program_text(count, count, names))
+    assert repr(missing) in said
+
+
+def test_the_programs_own_text_mode_output_passes(tmp_path):
+    # The text mode itself, with stand-in answers for each real check,
+    # so the check above is held to what the program really prints.
+    out = io.StringIO()
+    checks = tuple(
+        dataclasses.replace(check, collect=lambda runner: ok([]))
+        for check in scan.CHECKS
+    )
+    assert entry.main(["--text"], out, checks=checks) == 0
+    run_steps(tmp_path, text=out.getvalue())
+
+
+def test_a_heading_inside_another_line_is_not_a_heading(tmp_path):
+    count = len(CHECK_NAMES)
+    text = program_text(count, count, CHECK_NAMES[1:])
+    text += f"  Note: see {CHECK_NAMES[0]}: later\n"
+    assert repr(CHECK_NAMES[0]) in failure(tmp_path, text=text)
 
 
 def test_a_hanging_uninstaller_is_stopped_with_a_sentence(tmp_path):

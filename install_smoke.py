@@ -17,18 +17,21 @@ The steps, in order, each with its own failure sentence:
 4. the installed folder is copied to ``--keep-folder`` (what the installer
    put on the PC, for the privacy scan, before the program has run);
 5. the installed program runs with ``--text``, output redirected, within a
-   time limit, ends with exit code 0 and prints the "checks ran" line;
+   time limit, ends with exit code 0, says that every one of the program's
+   checks ran and prints each check's heading;
 6. the uninstaller runs silently;
 7. the folder, the shortcuts and the entry are all gone.
 
 Standard library only, so it runs before anything is installed. The
 program name, the installer identifier and the version are read from
-``src/pchealth/release_facts.py`` and ``pyproject.toml``, never typed here.
+``src/pchealth/release_facts.py`` and ``pyproject.toml``, and the checks
+from ``pchealth.scan`` in the same checkout, never typed here.
 Everything that touches the machine goes through a ``System`` object, so
 the tests run the steps against a stand-in.
 """
 
 import argparse
+import importlib
 import os
 import re
 import runpy
@@ -57,7 +60,8 @@ INSTALL_FLAGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 UNINSTALL_FLAGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 UNINSTALLER = "unins000.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
-# "4 of 4 checks ran": both numbers must be the same.
+# "N of N checks ran": both numbers must be the number of checks the
+# program has.
 CHECKS_RAN = re.compile(r"\b(\d+) of (\d+) checks ran\b")
 
 INSTALL_LIMIT = 600
@@ -79,6 +83,8 @@ class Facts:
     display_name: str
     installer_id: str
     version: str
+    # The heading of each check the program runs, in its order.
+    check_names: tuple[str, ...]
 
     @property
     def entry_key(self):
@@ -106,12 +112,29 @@ class Places:
         return (self.start_menu_link, self.desktop_link)
 
 
+def read_check_names(root=ROOT):
+    """The name of each check in ``pchealth.scan.CHECKS`` under ``root``.
+
+    The scan module needs only the standard library, so it is imported
+    from the checkout's ``src`` folder, which is put first on the path
+    for the import and taken off again.
+    """
+    source = str(Path(root) / "src")
+    sys.path.insert(0, source)
+    try:
+        scan = importlib.import_module("pchealth.scan")
+    finally:
+        sys.path.remove(source)
+    return tuple(check.name for check in scan.CHECKS)
+
+
 def read_facts(root=ROOT):
     names = runpy.run_path(str(Path(root) / "src/pchealth/release_facts.py"))
     return Facts(
         display_name=names["DISPLAY_NAME"],
         installer_id=names["INSTALLER_ID"],
         version=project_version(root),
+        check_names=read_check_names(root),
     )
 
 
@@ -359,7 +382,13 @@ def keep_folder(system, places, target):
         )
 
 
-def run_program(system, places, output_path):
+def run_program(system, places, facts, output_path):
+    """Run the installed program in text mode and check what it printed.
+
+    Every check the program has must have run ("N of N checks ran",
+    with N the number of checks), and each check's heading must start
+    a line of the output.
+    """
     try:
         code = system.run(
             [places.program, "--text"], PROGRAM_LIMIT, output_path
@@ -374,7 +403,8 @@ def run_program(system, places, output_path):
             f"The installed program ended with exit code {code} in text"
             " mode, not 0."
         )
-    found = CHECKS_RAN.search(system.read_text(output_path))
+    text = system.read_text(output_path)
+    found = CHECKS_RAN.search(text)
     if found is None:
         raise SmokeFailure(
             "The installed program's text output has no 'checks ran' line."
@@ -384,6 +414,19 @@ def run_program(system, places, output_path):
             f"Only {found.group(1)} of {found.group(2)} checks ran in the"
             " installed program."
         )
+    count = len(facts.check_names)
+    if int(found.group(2)) != count:
+        raise SmokeFailure(
+            f"The installed program said {found.group(1)} of"
+            f" {found.group(2)} checks ran, but the program has {count}"
+            " checks."
+        )
+    for name in facts.check_names:
+        if not re.search(rf"^{re.escape(name)}:", text, re.MULTILINE):
+            raise SmokeFailure(
+                f"The installed program's text output has no heading for"
+                f" the check {name!r}."
+            )
 
 
 def run_uninstaller(system, places):
@@ -427,8 +470,11 @@ def smoke(system, places, facts, installer, work, kept=None, say=print):
     if kept is not None:
         keep_folder(system, places, kept)
         say(f"ok: the installed folder was copied to {kept}")
-    run_program(system, places, Path(work) / "program.txt")
-    say("ok: the installed program ran its checks in text mode")
+    run_program(system, places, facts, Path(work) / "program.txt")
+    say(
+        f"ok: the installed program ran all {len(facts.check_names)} checks"
+        " in text mode"
+    )
     run_uninstaller(system, places)
     wait_until_gone(system, places, facts)
     say("ok: the folder, the shortcuts and the uninstall entry are gone")
