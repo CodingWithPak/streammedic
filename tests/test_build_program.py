@@ -1,50 +1,63 @@
-"""The build script's settings, as data; no build runs here.
+"""The build script: its settings and its failures, without a build.
 
 A real build takes a while, so the one test that runs it is skipped
-unless ``PCHEALTH_RUN_BUILD_TEST`` is set.
+unless ``PCHEALTH_RUN_BUILD_TEST`` is set (see ``test_real_build.py``).
 """
 
-import os
 import re
-import subprocess
-import sys
-import time
+import shutil
 import tomllib
 from pathlib import Path
 
 import pytest
 
 import build_program as bp
-from test_start_route import ROOT, clean_env
+from buildtools import facts
+from test_start_route import ROOT
+
+NAME = "PC Health Check"
 
 
 def option(args, name):
     return args[args.index(name) + 1]
 
 
-def test_the_program_is_windowed_one_folder_and_named():
-    args = bp.arguments(ROOT)
+def args_for(tmp_path):
+    return bp.arguments(ROOT, tmp_path / "out", tmp_path / "work", NAME)
+
+
+def release_facts():
+    return facts.read_facts(ROOT)
+
+
+def test_the_program_is_windowed_one_folder_and_named(tmp_path):
+    args = args_for(tmp_path)
     assert "--windowed" in args
     assert "--onedir" in args
     assert "--onefile" not in args
-    assert option(args, "--name") == "PC Health Check"
-    assert bp.built_program(ROOT) == (
-        ROOT / "dist" / "PC Health Check" / "PC Health Check.exe"
+    assert option(args, "--name") == NAME
+    assert bp.built_program(tmp_path, NAME) == (
+        tmp_path / NAME / f"{NAME}.exe"
     )
 
 
-def test_the_icon_is_the_projects_own_and_exists():
-    args = bp.arguments(ROOT)
-    icon = Path(option(args, "--icon"))
+def test_the_name_comes_from_the_release_facts():
+    from pchealth import release_facts as source
+
+    assert release_facts().display_name == source.DISPLAY_NAME
+
+
+def test_the_icon_is_the_projects_own_and_exists(tmp_path):
+    icon = Path(option(args_for(tmp_path), "--icon"))
     assert icon == ROOT / "src" / "pchealth" / "assets" / "pchealth.ico"
     assert icon.is_file()
 
 
-def test_the_icon_is_shipped_where_the_window_looks_for_it():
+def test_the_icon_is_shipped_where_the_window_looks_for_it(tmp_path):
     from pchealth.window import app
 
     source, _semicolon, folder = option(
-        bp.arguments(ROOT), "--add-data"
+        args_for(tmp_path), "--add-data"
     ).partition(";")
     assert Path(source) == app.ICON_PATH
     # The window reads <package folder>/assets/<name>; inside the program
@@ -53,27 +66,19 @@ def test_the_icon_is_shipped_where_the_window_looks_for_it():
     assert Path(folder) == Path("pchealth") / app.ICON_PATH.parent.name
 
 
-def test_the_version_details_name_the_product():
-    text = bp.version_text()
-    assert "StringStruct('FileDescription', 'PC Health Check')" in text
-    assert "StringStruct('ProductName', 'PC Health Check')" in text
-    assert "StringStruct('OriginalFilename', 'PC Health Check.exe')" in text
+def test_outputs_go_where_they_are_asked_to(tmp_path):
+    args = args_for(tmp_path)
+    assert Path(option(args, "--distpath")) == tmp_path / "out"
+    work = tmp_path / "work" / NAME
+    assert Path(option(args, "--workpath")) == work
+    assert Path(option(args, "--specpath")) == work
+    assert Path(option(args, "--version-file")).parent == work
 
 
-def test_the_version_text_is_what_pyinstaller_can_read():
-    from PyInstaller.utils.win32 import versioninfo
-
-    names = {k: getattr(versioninfo, k) for k in dir(versioninfo)}
-    info = eval(bp.version_text(), names)  # noqa: S307 - our own text
-    assert info.kids[0].kids[0].kids
-
-
-def test_the_version_numbers_match_the_package_version():
-    with (ROOT / "pyproject.toml").open("rb") as handle:
-        project = tomllib.load(handle)["project"]["version"]
-    # Windows wants four numbers; the package version has three.
-    assert ".".join(str(part) for part in bp.VERSION[:3]) == project
-    assert len(bp.VERSION) == 4
+def test_the_default_folders_are_ignored_by_git():
+    lines = (ROOT / ".gitignore").read_text().splitlines()
+    assert f"{bp.DIST.as_posix()}/" in lines
+    assert f"{bp.WORK.as_posix()}/" in lines
 
 
 def test_the_entry_point_runs_the_same_start_as_the_interpreter():
@@ -82,37 +87,14 @@ def test_the_entry_point_runs_the_same_start_as_the_interpreter():
     assert "sys.exit(start())" in text
 
 
-def test_every_path_in_the_command_is_inside_the_repository():
-    args = bp.arguments(ROOT)
-    paths = [
-        option(args, name)
-        for name in (
-            "--icon",
-            "--version-file",
-            "--paths",
-            "--distpath",
-            "--workpath",
-            "--specpath",
-        )
-    ]
-    paths.append(args[-1])
-    paths.append(option(args, "--add-data").partition(";")[0])
-    for path in paths:
-        assert Path(path).is_relative_to(ROOT), path
-
-
 def test_the_committed_build_files_hold_no_absolute_path():
-    drive_path = re.compile(r"[a-z]:[\\/]", re.IGNORECASE)
-    names = ("build_program.py", "packaging/entry.py")
+    # A drive letter, not the end of "https:".
+    drive_path = re.compile(r"(?<![a-z])[a-z]:[\\/]", re.IGNORECASE)
+    names = ["build_program.py", "packaging/entry.py"]
+    names += [p.relative_to(ROOT) for p in (ROOT / "buildtools").glob("*.py")]
     for name in names:
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not drive_path.search(text), name
-
-
-def test_build_output_is_ignored_by_git():
-    lines = (ROOT / ".gitignore").read_text().splitlines()
-    assert "dist/" in lines
-    assert "build/" in lines
 
 
 def test_pyinstaller_is_a_development_dependency():
@@ -121,85 +103,137 @@ def test_pyinstaller_is_a_development_dependency():
     assert "pyinstaller" in extras["dev"]
 
 
-@pytest.mark.skipif(
-    not os.environ.get("PCHEALTH_RUN_BUILD_TEST"),
-    reason="a real build is slow; set PCHEALTH_RUN_BUILD_TEST to run it",
+# --- the version ---------------------------------------------------------
+
+
+def test_the_version_is_read_from_pyproject():
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        typed = tomllib.load(handle)["project"]["version"]
+    found = release_facts()
+    assert found.version == typed
+    assert found.windows_version == (*map(int, typed.split(".")), 0)
+
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [("7.3.5", (7, 3, 5, 0)), ("12.0.65535", (12, 0, 65535, 0))],
 )
-def test_a_real_build_produces_the_program():
-    done = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "build_program.py")],
-        cwd=ROOT,
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        timeout=600,
+def test_three_numbers_become_four(version, expected):
+    assert facts.windows_version(version) == expected
+
+
+@pytest.mark.parametrize("version", ["7.3", "7.3.5.0", "v7.3.5", "1.2.70000"])
+def test_a_version_windows_cannot_hold_is_refused(version):
+    with pytest.raises(facts.VersionError):
+        facts.windows_version(version)
+
+
+def test_the_version_details_name_the_product():
+    text = facts.version_resource(release_facts())
+    assert f"StringStruct('FileDescription', '{NAME}')" in text
+    assert f"StringStruct('ProductName', '{NAME}')" in text
+    assert f"StringStruct('OriginalFilename', '{NAME}.exe')" in text
+
+
+def test_the_version_text_is_what_pyinstaller_can_read():
+    from PyInstaller.utils.win32 import versioninfo
+
+    names = {k: getattr(versioninfo, k) for k in dir(versioninfo)}
+    found = release_facts()
+    info = eval(facts.version_resource(found), names)  # noqa: S307
+    assert info.ffi.fileVersionMS == (
+        found.windows_version[0] << 16 | found.windows_version[1]
     )
-    assert done.returncode == 0, done.stdout[-500:] + done.stderr[-500:]
-    program = bp.built_program(ROOT)
+    assert info.kids[0].kids[0].kids
+
+
+# --- fresh outputs and the three failures -------------------------------
+
+
+def fake_pyinstaller(code=0, make_program=True):
+    """A stand-in for PyInstaller that records what it saw."""
+    seen = {}
+
+    def run(args):
+        dist = Path(option(args, "--distpath"))
+        folder = dist / option(args, "--name")
+        seen["folder existed"] = folder.exists()
+        if make_program:
+            folder.mkdir(parents=True)
+            (folder / f"{option(args, '--name')}.exe").write_bytes(b"MZ")
+        return code
+
+    return run, seen
+
+
+def test_old_output_and_work_folders_are_removed_first(tmp_path):
+    dist, work = tmp_path / "out", tmp_path / "work"
+    planted = [dist / NAME / "left-over.txt", work / NAME / "old.toc"]
+    for path in planted:
+        path.parent.mkdir(parents=True)
+        path.write_text("old")
+    other = dist / "someone-else.txt"
+    other.write_text("not ours")
+    runner, seen = fake_pyinstaller()
+    program = bp.make_program(ROOT, dist, work, release_facts(), runner)
+    assert seen["folder existed"] is False
     assert program.is_file()
-    _start_and_close(program)
+    assert not any(path.exists() for path in planted)
+    # Only the program's own folders are removed, never their parents.
+    assert other.read_text() == "not ours"
 
 
-WM_CLOSE = 0x0010
+def test_a_failing_pyinstaller_stops_the_build_with_its_sentence(tmp_path):
+    runner, _seen = fake_pyinstaller(code=1, make_program=False)
+    with pytest.raises(bp.BuildError) as stopped:
+        bp.make_program(
+            ROOT, tmp_path / "out", tmp_path / "w", release_facts(), runner
+        )
+    assert str(stopped.value) == bp.TOOL_FAILED.format(code=1)
 
 
-def _windows_of(pid: int) -> list[int]:
-    """The visible top-level windows of process ``pid``."""
-    import ctypes
-    from ctypes import wintypes
+def test_success_without_the_program_is_its_own_error(tmp_path):
+    runner, _seen = fake_pyinstaller(code=0, make_program=False)
+    with pytest.raises(bp.BuildError) as stopped:
+        bp.make_program(
+            ROOT, tmp_path / "out", tmp_path / "w", release_facts(), runner
+        )
+    program = bp.built_program(tmp_path / "out", NAME)
+    assert str(stopped.value) == bp.NO_OUTPUT.format(program=program)
 
-    user32 = ctypes.windll.user32
-    found: list[int] = []
-    callback_type = ctypes.WINFUNCTYPE(
-        wintypes.BOOL, wintypes.HWND, wintypes.LPARAM
+
+def test_an_old_folder_that_cannot_be_removed_stops_the_build(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "out" / NAME).mkdir(parents=True)
+
+    def locked(path):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(shutil, "rmtree", locked)
+    runner, seen = fake_pyinstaller()
+    with pytest.raises(bp.BuildError) as stopped:
+        bp.make_program(
+            ROOT, tmp_path / "out", tmp_path / "w", release_facts(), runner
+        )
+    assert str(stopped.value) == bp.REMOVE_FAILED.format(
+        what="output",
+        folder=tmp_path / "out" / NAME,
+        reason="Access is denied",
     )
-
-    def each(hwnd, _param):
-        owner = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-        if owner.value == pid and user32.IsWindowVisible(hwnd):
-            found.append(hwnd)
-        return True
-
-    user32.EnumWindows(callback_type(each), 0)
-    return found
+    assert seen == {}  # PyInstaller never ran
 
 
-def _real_window_env():
-    """The environment for a program that must draw a real window.
+def test_a_stopped_build_prints_its_sentence_and_returns_one(
+    tmp_path, monkeypatch, capsys
+):
+    def refuse(*_args, **_kwargs):
+        raise bp.BuildError("The build stopped: invented reason.")
 
-    ``conftest.py`` sets ``QT_QPA_PLATFORM=offscreen`` for the whole test
-    run and a child inherits it, so the program would draw no window a
-    person could see. The variable is left out of the child's copy.
-    """
-    env = clean_env()
-    env.pop("QT_QPA_PLATFORM", None)
-    return env
+    monkeypatch.setattr(bp, "make_program", refuse)
+    assert bp.build(ROOT, tmp_path / "out", tmp_path / "work") == 1
+    assert capsys.readouterr().out == "The build stopped: invented reason.\n"
 
 
-def _start_and_close(program: Path) -> None:
-    """Start the built program, close its window, and see it exit cleanly.
-
-    The window is closed the way a person closes it (a close message to
-    the window), so the program's own close path runs.
-    """
-    import ctypes
-
-    child = subprocess.Popen(
-        [str(program)], cwd=program.parent, env=_real_window_env()
-    )
-    try:
-        deadline = time.monotonic() + 30
-        windows: list[int] = []
-        while time.monotonic() < deadline and not windows:
-            assert child.poll() is None, "the program exited on its own"
-            time.sleep(0.5)
-            windows = _windows_of(child.pid)
-        assert windows, "the program showed no window"
-        for hwnd in windows:
-            ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-        assert child.wait(timeout=20) == 0
-    finally:
-        if child.poll() is None:
-            child.kill()
-            child.wait(timeout=10)
+def test_an_unknown_option_is_a_usage_error():
+    assert bp.main(["--check"]) == bp.USAGE_ERROR
