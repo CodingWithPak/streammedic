@@ -7,11 +7,11 @@ name = "pchealth"
 version = "0.1.0"
 description = "Read-only Windows PC health check in plain English."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = { text = "MIT" }
 classifiers = [
     "Operating System :: Microsoft :: Windows",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 dependencies = ["PySide6>=6.8,<7"]
 

@@ -113,14 +113,40 @@ point:
 
 ## Shape: where a change would touch several places
 
-From the shape check of 2026-11-25, with its numbers. Numbers 1 (the hiding choice set in two
-places), 3 (event numbers, held by `tests/test_command_numbers.py`), 4 (one matching rule,
-`tests/test_one_matching_rule.py`), 5 (the tests read `scan.CHECKS`) and 6 (each view's own
-words and order, `tests/shape_test.py`) are done. None of the rest is a fault today.
+From the shape checks of 2026-11-25 and 2026-12-03 (the second is the final clean-up
+before the hand-over). The program's own code is in good shape; none of what is left is a
+fault today.
 
-- **2. What each command returns is described three times**: in the command, in the rules
-  and in `tests/builders.py`. Nothing checks the services builder against the real services
-  command (the crashes builder is checked).
+Done:
+
+- The hiding choice is set in one place (`scan.build_report`).
+- Event numbers are held by `tests/test_command_numbers.py`, the one matching rule by
+  `tests/test_one_matching_rule.py`, the checks list by `scan.CHECKS`, and each view's own
+  words and order by `tests/shape_test.py`.
+- The services builder in `tests/builders.py` is held to the real command by
+  `tests/test_services_builder.py`, as the crashes builder is.
+- The release-facts guard (`tests/test_release_facts.py`) reads every Python file in the
+  repository that is not a test, found by walking, so `build_installer.py` and
+  `install_smoke.py` are covered. The workflows may type the program's name only exactly
+  as `release_facts` spells it, and the release title is held to it.
+- The Python version is checked in every job of both workflows, and the supported version
+  (`requires-python`, the README, `docs/DEVELOPING.md`) is Python 3.13, the version the
+  workflows test with. A test fails when `requires-python` and the workflows disagree on
+  the minor version.
+
+Later:
+
+- **What each command returns is described three times**: in the command, in the rules and
+  in `tests/builders.py`. The builders still not held to their commands are devices,
+  disks, volumes and memory.
+- **The switches that turn on the slow tests** (shape check 2026-12-03, card 3). Nothing
+  fails if a switch is renamed and CI quietly skips the test.
+- **Where the installer puts things, restated by the smoke check** (card 5). Only the real
+  install on the runner holds it.
+- **One reader for the release facts** (card 1, second step). `buildtools/facts.py`,
+  `build_installer.py` and `install_smoke.py` each open `release_facts.py` and pick out
+  their own values; merge them into one function in `buildtools/facts.py`. The workflows'
+  repeated set-up steps (card 2, second step) can share a set-up the same way.
 
 ## Improvements
 

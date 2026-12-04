@@ -8,7 +8,7 @@ the tests and the checks, and the limits of the project. For how the program wor
 ## Requirements
 
 - Windows 11
-- Python 3.12 or newer. The pinned packages (see "Pinned packages") were made with
+- Python 3.13 or newer. The pinned packages (see "Pinned packages") were made with
   Python 3.13, and the project's own checks run on 3.13.6.
 - Git
 - For the installer only: Inno Setup 6

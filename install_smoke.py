@@ -43,7 +43,6 @@ from pathlib import Path
 from release_tag import project_version
 
 ROOT = Path(__file__).resolve().parent
-FACTS_FILE = ROOT / "src" / "pchealth" / "release_facts.py"
 
 # Set to "1" by the workflows only; without it the script does nothing.
 GUARD = "PCHEALTH_INSTALL_SMOKE_ON_RUNNER"

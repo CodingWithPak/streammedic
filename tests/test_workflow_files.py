@@ -6,6 +6,7 @@ in the folder, so a workflow added later is checked too.
 
 import os
 import re
+import tomllib
 
 import pytest
 
@@ -199,6 +200,50 @@ def inno_step(job):
     return found[0]
 
 
+def python_versions():
+    """(file, job, version) for every job of every workflow that sets up
+    Python."""
+    found = []
+    for path in FILES:
+        for name, job in load(path)["jobs"].items():
+            if any("setup-python" in s.get("uses", "") for s in job["steps"]):
+                found.append((path.name, name, pinned_python(job)))
+    return found
+
+
+def minor_of(version):
+    return re.match(r"(\d+\.\d+)", version).group(1)
+
+
+def test_python_is_one_exact_version_like_the_pinned_files_in_every_job():
+    header = (ROOT / "requirements" / "dev.txt").read_text()
+    made_for = re.search(r"with Python (\d+\.\d+)", header).group(1)
+    found = python_versions()
+    # Both CI jobs and the release build job; a job added later is read too.
+    assert {(f, j) for f, j, _ in found} >= {
+        ("ci.yml", "check"),
+        ("ci.yml", "build"),
+        ("release.yml", "build"),
+    }
+    for file, job, version in found:
+        assert re.fullmatch(r"3\.\d+\.\d+", version), (file, job)
+        assert version.startswith(made_for + "."), (file, job, version)
+
+
+def supported_minor():
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        spec = tomllib.load(handle)["project"]["requires-python"]
+    found = re.fullmatch(r">=\s*(\d+\.\d+)", spec)
+    assert found, f"requires-python {spec!r} is not of the form >=3.N"
+    return found.group(1)
+
+
+def test_the_project_supports_the_python_the_workflows_test_with():
+    supported = supported_minor()
+    for file, job, version in python_versions():
+        assert minor_of(version) == supported, (file, job, version)
+
+
 class TestCi:
     workflow = load(FOLDER / "ci.yml")
     jobs = workflow["jobs"]
@@ -212,14 +257,6 @@ class TestCi:
         assert self.jobs["check"]["runs-on"] == "windows-2025"
         assert self.jobs["build"]["runs-on"] == "windows-2025"
         assert self.jobs["old-windows"]["runs-on"] == "windows-2022"
-
-    def test_python_is_one_exact_version_like_the_pinned_files(self):
-        header = (ROOT / "requirements" / "dev.txt").read_text()
-        made_for = re.search(r"with Python (\d+\.\d+)", header).group(1)
-        for name in ("check", "build"):
-            version = pinned_python(self.jobs[name])
-            assert re.fullmatch(r"3\.\d+\.\d+", version)
-            assert version.startswith(made_for + ".")
 
     def test_it_installs_only_with_hashes_from_the_pinned_file(self):
         installs = [

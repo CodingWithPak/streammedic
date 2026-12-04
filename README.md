@@ -91,7 +91,7 @@ version cannot run there yet. Windows gives no way past it for an unsigned progr
 
 ### From source
 
-For developers. This needs Windows 11, Python 3.12 or newer, and Git. Run these in a new
+For developers. This needs Windows 11, Python 3.13 or newer, and Git. Run these in a new
 shell:
 
 ```
