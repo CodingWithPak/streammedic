@@ -37,12 +37,14 @@ def _create_mutex(name: str) -> int:
     return create(None, False, name) or 0
 
 
-def mark_running(create: object | None = None) -> bool:
+def mark_running(create: object | None = None, name: str = MUTEX_NAME) -> bool:
     """Hold the running mutex until the program exits; never raises.
 
     Returns True when the mutex is held (also when it already was),
     False when it could not be created. ``create`` stands in for the
-    Windows call in tests.
+    Windows call in tests. ``name`` is the real name unless a test
+    passes its own, so a test never meets a copy of the real program;
+    nothing in the program passes it.
     """
     global _mutex_handle
     if _mutex_handle is not None:
@@ -50,7 +52,7 @@ def mark_running(create: object | None = None) -> bool:
     if create is None and os.name != "nt":
         return False
     try:
-        handle = (create or _create_mutex)(MUTEX_NAME)
+        handle = (create or _create_mutex)(name)
     except Exception:  # noqa: BLE001 - only the installer's hint is lost
         return False
     if not handle:

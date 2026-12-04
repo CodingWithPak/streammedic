@@ -6,7 +6,7 @@ why it is open.
 ## State
 
 - The first release is built and checked, and is not published. It is a Windows installer
-  (`PC-Health-Check-Setup-<version>.exe`, about 22 MB; about 69 MB installed) for Windows 11,
+  (`PC-Health-Check-Setup-<version>.exe`, about 22 MB; about 70 MB installed) for Windows 11,
   64-bit. It installs for the current user, needs no administrator rights, and is not
   signed.
 - The tool has four checks, a window, a text mode, a program folder (`build_program.py`)

@@ -34,7 +34,7 @@ something it could not read. The details are in [docs/HOW-IT-WORKS.md](docs/HOW-
 ### Download and run
 
 This needs Windows 11, 64-bit. It needs no Python and no terminal. The installer is about
-22 MB, and the installed program takes about 69 MB.
+22 MB, and the installed program takes about 70 MB.
 
 1. Open <https://github.com/CodingWithPak/pc-health-check/releases/latest> and download
    `PC-Health-Check-Setup-<version>.exe`, where `<version>` is the version number shown
