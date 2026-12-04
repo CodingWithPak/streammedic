@@ -53,6 +53,9 @@ SCRIPT = Path("packaging") / "installer.iss"
 # or .png there, not .ico).
 SETUP_ICON = bp.ICON
 WIZARD_LOGO = bp.ICON.parent / "logo-256.png"
+# The large picture on the wizard's first and last pages: 534x1022, the
+# size Inno Setup advises for the biggest screens; it shrinks it to fit.
+WIZARD_PICTURE = bp.ICON.parent / "wizard-image.png"
 INSTALLER_FOLDER = "installer"
 COMPILER = "ISCC.exe"
 INNO_FOLDER = "Inno Setup 6"
@@ -161,6 +164,7 @@ def definitions(facts: InstallerFacts, root: Path, source: Path) -> list[str]:
         "SourceFolder": str(source),
         "SetupIcon": str(root / SETUP_ICON),
         "WizardLogo": str(root / WIZARD_LOGO),
+        "WizardPicture": str(root / WIZARD_PICTURE),
     }
     return [f"/D{name}={value}" for name, value in values.items()]
 

@@ -50,6 +50,7 @@ def test_every_fact_and_the_source_folder_is_a_definition(tmp_path):
         f"/DSourceFolder={source}",
         f"/DSetupIcon={assets / 'streammedic.ico'}",
         f"/DWizardLogo={assets / 'logo-256.png'}",
+        f"/DWizardPicture={assets / 'wizard-image.png'}",
     ]
 
 
@@ -61,6 +62,8 @@ def test_the_logo_files_are_the_programs_own_and_exist():
     assert ROOT / bi.WIZARD_LOGO == logo.PREVIEW_PATH
     assert (ROOT / bi.SETUP_ICON).is_file()
     assert (ROOT / bi.WIZARD_LOGO).is_file()
+    assert ROOT / bi.WIZARD_PICTURE == logo.WIZARD_PATH
+    assert (ROOT / bi.WIZARD_PICTURE).is_file()
 
 
 def test_the_installer_is_named_from_the_display_name_and_version():

@@ -9,8 +9,11 @@ copy of the largest one, so the 16 pixel image keeps a clear frame and
 a thick line. The two smallest sizes drop the stand and are drawn
 without smoothing, so every pixel is one of the three colours.
 
-Run ``python -m streammedic.assets`` to write the icon and the two
-previews again.
+The installer's large picture is the 256 pixel logo, drawn larger,
+centred on the paper colour (``wizard_picture``).
+
+Run ``python -m streammedic.assets`` to write the icon, the two previews
+and the installer picture again.
 """
 
 from __future__ import annotations
@@ -28,8 +31,14 @@ ASSET_DIR = Path(__file__).resolve().parent
 ICON_PATH = ASSET_DIR / "streammedic.ico"
 PREVIEW_PATH = ASSET_DIR / "logo-256.png"
 ZOOM_PATH = ASSET_DIR / "logo-16-x8.png"
+WIZARD_PATH = ASSET_DIR / "wizard-image.png"
 SIZES = (16, 24, 32, 48, 64, 256)
 ZOOM_FACTOR = 8
+# Inno Setup 6.7 shows the large picture in a 164:314 area and advises at
+# least 534x1022 pixels for the largest (250%) screens; it shrinks the
+# file to fit smaller ones. The logo takes 1.5 times its 256 pixel grid.
+WIZARD_SIZE = (534, 1022)
+WIZARD_LOGO_SCALE = 1.5
 
 # The heartbeat as (share of the frame width, share of the frame height
 # above or below the middle). It starts and ends on the frame's edges,
@@ -86,12 +95,9 @@ def _draw_stand(painter: QPainter, grid: Grid, size: int) -> None:
     )
 
 
-def render(size: int) -> QImage:
-    """Draw the logo at ``size`` pixels on that size's own grid."""
+def _paint(painter: QPainter, size: int) -> None:
+    """Paint the logo of ``size``'s grid at the painter's origin."""
     grid = GRIDS[size]
-    image = QImage(size, size, QImage.Format_ARGB32)
-    image.fill(Qt.transparent)
-    painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing, grid.smooth)
     left, top, width, height = grid.frame
     ink = QColor(theme.INK)
@@ -112,6 +118,28 @@ def render(size: int) -> QImage:
     painter.setPen(pen)
     painter.setBrush(Qt.NoBrush)
     painter.drawPolyline(_beat_points(grid))
+
+
+def render(size: int) -> QImage:
+    """Draw the logo at ``size`` pixels on that size's own grid."""
+    image = QImage(size, size, QImage.Format_ARGB32)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    _paint(painter, size)
+    painter.end()
+    return image
+
+
+def wizard_picture() -> QImage:
+    """The installer's large picture: the logo, centred, on the paper."""
+    width, height = WIZARD_SIZE
+    image = QImage(width, height, QImage.Format_RGB32)
+    image.fill(QColor(theme.PAPER))
+    painter = QPainter(image)
+    side = 256 * WIZARD_LOGO_SCALE
+    painter.translate((width - side) / 2, (height - side) / 2)
+    painter.scale(WIZARD_LOGO_SCALE, WIZARD_LOGO_SCALE)
+    _paint(painter, 256)
     painter.end()
     return image
 
@@ -158,7 +186,7 @@ def icon_bytes(sizes: tuple[int, ...] = SIZES) -> bytes:
 
 
 def write_all(folder: Path) -> list[Path]:
-    """Write the icon and both previews into ``folder``."""
+    """Write the icon, both previews and the installer picture."""
     folder.mkdir(parents=True, exist_ok=True)
     icon = folder / ICON_PATH.name
     icon.write_bytes(icon_bytes())
@@ -166,4 +194,6 @@ def write_all(folder: Path) -> list[Path]:
     render(256).save(str(big), "PNG")
     zoom = folder / ZOOM_PATH.name
     enlarge(render(16), ZOOM_FACTOR).save(str(zoom), "PNG")
-    return [icon, big, zoom]
+    wizard = folder / WIZARD_PATH.name
+    wizard_picture().save(str(wizard), "PNG")
+    return [icon, big, zoom, wizard]

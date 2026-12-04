@@ -96,3 +96,44 @@ def test_the_previews_are_committed_and_match_the_drawing():
     zoom = QImage(str(logo.ZOOM_PATH))
     expected = logo.enlarge(logo.render(16), logo.ZOOM_FACTOR)
     assert same_pixels(zoom.convertToFormat(QImage.Format_ARGB32), expected)
+
+
+def test_the_installer_picture_is_committed_and_matches_the_drawing():
+    committed = QImage(str(logo.WIZARD_PATH))
+    assert same_pixels(
+        committed.convertToFormat(QImage.Format_RGB32),
+        logo.wizard_picture(),
+    )
+
+
+def test_the_installer_picture_has_the_areas_shape_and_the_papers_colour():
+    image = logo.wizard_picture()
+    width, height = image.width(), image.height()
+    # Inno Setup shows it in a 164:314 area; another shape is stretched.
+    assert (width, height) == (534, 1022)
+    assert abs(width / height - 164 / 314) < 0.001
+    paper = QColor(theme.PAPER).rgb()
+    corners = (
+        (0, 0),
+        (width - 1, 0),
+        (0, height - 1),
+        (width - 1, height - 1),
+    )
+    assert {image.pixel(x, y) for x, y in corners} == {paper}
+
+
+def test_the_installer_picture_is_the_logo_centred_with_room_around_it():
+    image = logo.wizard_picture()
+    paper = QColor(theme.PAPER).rgb()
+    marked = [
+        (x, y)
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixel(x, y) != paper
+    ]
+    xs = [x for x, _y in marked]
+    ys = [y for _x, y in marked]
+    assert min(xs) > 40 and image.width() - 1 - max(xs) > 40
+    assert min(ys) > 200 and image.height() - 1 - max(ys) > 200
+    assert abs((min(xs) + max(xs)) / 2 - image.width() / 2) < 3
+    assert abs((min(ys) + max(ys)) / 2 - image.height() / 2) < 8

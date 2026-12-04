@@ -36,6 +36,9 @@
 #ifndef WizardLogo
   #error WizardLogo is not defined: compile with build_installer.py
 #endif
+#ifndef WizardPicture
+  #error WizardPicture is not defined: compile with build_installer.py
+#endif
 
 [Setup]
 ; The identifier starts with "{", which Inno Setup reads as the start of a
@@ -72,10 +75,12 @@ VersionInfoProductName={#DisplayName}
 VersionInfoCompany=
 VersionInfoCopyright=
 
-; The program's logo: the setup file's icon, and the small square image
-; in the wizard's top corner.
+; The program's logo: the setup file's icon, the small square image in
+; the wizard's top corner, and the large picture on the left of the first
+; and last pages.
 SetupIconFile={#SetupIcon}
 WizardSmallImageFile={#WizardLogo}
+WizardImageFile={#WizardPicture}
 
 [Messages]
 ; Inno Setup 6.7.3 shows this one message both when Windows is older than

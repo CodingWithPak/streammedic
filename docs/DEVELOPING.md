@@ -101,8 +101,8 @@ every process the tool started when it exits.
 
 A test that runs a real build is skipped unless `STREAMMEDIC_RUN_BUILD_TEST` is set.
 
-The logo is drawn by code: `.venv\Scripts\python -m streammedic.assets` rebuilds the icon and
-its two previews in `src/streammedic/assets`.
+The logo is drawn by code: `.venv\Scripts\python -m streammedic.assets` rebuilds the icon,
+its two previews and the installer's large picture in `src/streammedic/assets`.
 
 ## Build the installer
 

@@ -201,6 +201,7 @@ def test_the_setup_file_and_wizard_show_the_programs_logo():
     directives = setup()
     assert directives["SetupIconFile"] == "{#SetupIcon}"
     assert directives["WizardSmallImageFile"] == "{#WizardLogo}"
+    assert directives["WizardImageFile"] == "{#WizardPicture}"
 
 
 def test_the_shortcuts_start_the_program_the_build_makes(tmp_path):
