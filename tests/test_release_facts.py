@@ -5,17 +5,17 @@ import re
 import tomllib
 import uuid
 
-from pakcheck import release_facts
+from streammedic import release_facts
 from test_start_route import ROOT
 
-FACTS_FILE = ROOT / "src" / "pakcheck" / "release_facts.py"
+FACTS_FILE = ROOT / "src" / "streammedic" / "release_facts.py"
 # Folders that hold no source: tools' output and caches.
 SKIPPED = {".git", ".venv", "dist", "build", "__pycache__", ".pytest_cache"}
 # Python files the guard does not read, each with its reason. Every other
 # Python file in the repository is read, found by walking, so a script
 # added later is covered without anyone remembering to list it.
 NOT_READ = {
-    "src/pakcheck/release_facts.py": "the one home of the facts",
+    "src/streammedic/release_facts.py": "the one home of the facts",
 }
 # Whole folders skipped for the same reason, each with its reason.
 NOT_READ_FOLDERS = {
@@ -112,7 +112,7 @@ def test_the_guard_reads_the_scripts_at_the_top_and_every_folder():
         assert expected in names, expected
     assert not names & set(NOT_READ)
     assert not any(name.split("/")[0] in NOT_READ_FOLDERS for name in names)
-    assert (ROOT / "src" / "pakcheck" / "release_facts.py").is_file()
+    assert (ROOT / "src" / "streammedic" / "release_facts.py").is_file()
 
 
 # The program's name as a workflow can type it: with spaces or hyphens.

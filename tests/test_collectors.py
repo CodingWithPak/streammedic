@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from pakcheck import powershell
-from pakcheck.collectors import crashes, devices, disk_memory, services
-from pakcheck.lookback import LOOK_BACK_DAYS
-from pakcheck.powershell import ProcessOutput
-from pakcheck.rules._common import clean_text, too_long_length
-from pakcheck.textlimit import MAX_TEXT_CHARS
+from streammedic import powershell
+from streammedic.collectors import crashes, devices, disk_memory, services
+from streammedic.lookback import LOOK_BACK_DAYS
+from streammedic.powershell import ProcessOutput
+from streammedic.rules._common import clean_text, too_long_length
+from streammedic.textlimit import MAX_TEXT_CHARS
 
 # A made-up Windows folder on the local C: drive, joined from pieces.
 FAKE_SYSTEM_FOLDER = os.path.join(

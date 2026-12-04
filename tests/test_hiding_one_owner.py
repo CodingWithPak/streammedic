@@ -17,9 +17,9 @@ import pytest
 import test_scan
 from builders import device, ok
 
-from pakcheck import scan, textview
-from pakcheck.model import Report
-from pakcheck.window.findings import CheckList
+from streammedic import scan, textview
+from streammedic.model import Report
+from streammedic.window.findings import CheckList
 
 NAME = "Robin's Headphones"
 

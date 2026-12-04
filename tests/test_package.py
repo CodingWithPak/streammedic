@@ -1,7 +1,7 @@
 """The package imports."""
 
-import pakcheck
+import streammedic
 
 
 def test_package_has_a_docstring():
-    assert pakcheck.__doc__
+    assert streammedic.__doc__

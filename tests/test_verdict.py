@@ -3,9 +3,9 @@
 import pytest
 import windowhelpers as h
 
-from pakcheck import scan
-from pakcheck.model import Light, Report, Severity
-from pakcheck import verdict
+from streammedic import scan
+from streammedic.model import Light, Report, Severity
+from streammedic import verdict
 
 
 def report(*results):

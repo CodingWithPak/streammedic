@@ -6,9 +6,9 @@ import time
 from builders import ok
 from identities import HOME, win
 
-from pakcheck import scan
-from pakcheck.model import CheckResult, Finding, Severity
-from pakcheck.window import app
+from streammedic import scan
+from streammedic.model import CheckResult, Finding, Severity
+from streammedic.window import app
 from PySide6.QtWidgets import QAbstractButton, QLabel
 
 

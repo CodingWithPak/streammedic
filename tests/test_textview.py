@@ -5,8 +5,8 @@ import re
 
 from identities import win
 
-from pakcheck import textview, verdict
-from pakcheck.model import (
+from streammedic import textview, verdict
+from streammedic.model import (
     HIDDEN_REASON,
     CheckResult,
     Finding,

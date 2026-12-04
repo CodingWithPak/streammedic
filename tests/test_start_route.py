@@ -22,9 +22,9 @@ def clean_env():
 
 
 def start_documented_way(*args):
-    """Run ``python -m pakcheck`` as the README says, from the root."""
+    """Run ``python -m streammedic`` as the README says, from the root."""
     return subprocess.run(
-        [sys.executable, "-I", "-m", "pakcheck", *args],
+        [sys.executable, "-I", "-m", "streammedic", *args],
         cwd=ROOT,
         env=clean_env(),
         capture_output=True,
@@ -45,7 +45,7 @@ def test_the_interpreter_finds_the_installed_package_not_src():
             sys.executable,
             "-I",
             "-c",
-            "import pakcheck;print(pakcheck.__file__)",
+            "import streammedic;print(streammedic.__file__)",
         ],
         cwd=ROOT,
         env=clean_env(),

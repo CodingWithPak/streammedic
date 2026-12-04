@@ -19,7 +19,7 @@ is flagged by antivirus tools less often. Each build:
 5. scans every file for the building user's home-folder path and
    refuses the build when one holds it (``buildtools/homescan.py``).
 
-The name comes from ``src/pakcheck/release_facts.py`` and the version
+The name comes from ``src/streammedic/release_facts.py`` and the version
 from ``pyproject.toml``. ``--dist`` and ``--work`` choose other output
 and work folders (the tests build into a temporary folder). Nothing
 else outside those folders is written except PyInstaller's own cache.
@@ -49,13 +49,13 @@ from buildtools.facts import (  # noqa: E402
 )
 
 ENTRY = Path("packaging") / "entry.py"
-ICON = Path("src") / "pakcheck" / "assets" / "pakcheck.ico"
+ICON = Path("src") / "streammedic" / "assets" / "streammedic.ico"
 SOURCE = Path("src")
 DIST = Path("dist")
 WORK = Path("build")
 # The package finds its icon next to its own code, so the icon is copied
 # into the program under the same package path.
-DATA = ((ICON, Path("pakcheck") / "assets"),)
+DATA = ((ICON, Path("streammedic") / "assets"),)
 VERSION_FILE_NAME = "version_info.txt"
 USAGE_ERROR = 2
 

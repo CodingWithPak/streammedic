@@ -15,8 +15,8 @@ import pytest
 from builders import ok
 
 import install_smoke as smoke
-from pakcheck import __main__ as entry
-from pakcheck import release_facts, scan
+from streammedic import __main__ as entry
+from streammedic import release_facts, scan
 from test_start_route import ROOT
 
 FACTS = smoke.read_facts()

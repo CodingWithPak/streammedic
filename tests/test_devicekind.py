@@ -5,8 +5,8 @@ import dataclasses
 import pytest
 from builders import device, ok
 
-from pakcheck import devicekind
-from pakcheck.powershell import could_not_check
+from streammedic import devicekind
+from streammedic.powershell import could_not_check
 
 PERSONAL = "Robin's Headphones"
 BACKSLASH = chr(92)

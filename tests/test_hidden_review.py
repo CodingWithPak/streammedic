@@ -11,11 +11,11 @@ from builders import app_crash, device, disk, ok, service_failure, volume
 from identities import win
 from PySide6.QtWidgets import QLabel
 
-from pakcheck import __main__, scan, textview
-from pakcheck.model import NotSafeError
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import crashes, disk_memory, services
-from pakcheck.window import app
+from streammedic import __main__, scan, textview
+from streammedic.model import NotSafeError
+from streammedic.powershell import could_not_check
+from streammedic.rules import crashes, disk_memory, services
+from streammedic.window import app
 
 
 def finished_of(**records):

@@ -10,9 +10,9 @@ from builders import (
     ok,
 )
 
-from pakcheck.model import Severity, Status
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import crashes
+from streammedic.model import Severity, Status
+from streammedic.powershell import could_not_check
+from streammedic.rules import crashes
 
 
 def evaluate(collected):

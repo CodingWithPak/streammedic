@@ -15,10 +15,10 @@ from test_powershell_cancel import (
     slow_children,
 )
 
-from pakcheck import scan
-from pakcheck.model import Light, Status
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import crashes, devices, disk_memory, services
+from streammedic import scan
+from streammedic.model import Light, Status
+from streammedic.powershell import could_not_check
+from streammedic.rules import crashes, devices, disk_memory, services
 
 # The keyword each real check goes by in ``fake_checks``. A check this
 # table does not know goes by its own name, with no records.

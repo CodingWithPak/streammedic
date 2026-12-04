@@ -1,6 +1,6 @@
 """The release facts and the version, as the build reads them.
 
-The names and identifiers come from ``src/pakcheck/release_facts.py`` of
+The names and identifiers come from ``src/streammedic/release_facts.py`` of
 the source being built, read by path, so the build never picks up an
 installed copy of the package from somewhere else. The version comes
 from ``pyproject.toml``, the only place it is typed.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from release_tag import VERSION_FORM, project_version
 
-FACTS_FILE = Path("src") / "pakcheck" / "release_facts.py"
+FACTS_FILE = Path("src") / "streammedic" / "release_facts.py"
 # Windows keeps each part of a file version in 16 bits.
 LARGEST_PART = 0xFFFF
 

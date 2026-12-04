@@ -8,8 +8,8 @@ import pytest
 import test_scan
 from builders import device, ok
 
-from pakcheck import __main__ as entry
-from pakcheck import scan
+from streammedic import __main__ as entry
+from streammedic import scan
 
 
 def run(argv, checks=None, window=None):
@@ -85,7 +85,7 @@ def test_text_mode_does_not_load_the_window_toolkit():
             sys.executable,
             "-I",
             "-c",
-            "import sys, pakcheck.__main__;" "print('PySide6' in sys.modules)",
+            "import sys, streammedic.__main__;" "print('PySide6' in sys.modules)",
         ],
         capture_output=True,
         text=True,

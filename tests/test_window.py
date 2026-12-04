@@ -9,10 +9,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
-from pakcheck import scan
-from pakcheck.model import Light, Severity
-from pakcheck import model, verdict
-from pakcheck.window import app, workingmark
+from streammedic import scan
+from streammedic.model import Light, Severity
+from streammedic import model, verdict
+from streammedic.window import app, workingmark
 
 
 @pytest.fixture

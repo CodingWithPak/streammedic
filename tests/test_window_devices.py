@@ -7,8 +7,8 @@ from builders import device, ok
 
 from PySide6.QtWidgets import QLabel
 
-from pakcheck import scan, textview
-from pakcheck.window import app
+from streammedic import scan, textview
+from streammedic.window import app
 
 
 def records():

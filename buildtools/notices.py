@@ -50,7 +50,7 @@ QT_FAMILY = re.compile(r"^(pyside6|shiboken6)", re.IGNORECASE)
 QT_SOURCE = "https://download.qt.io/official_releases/qt/"
 PYSIDE_SOURCE = "https://code.qt.io/cgit/pyside/pyside-setup.git/"
 # The project's own distribution is not third-party.
-OWN_DISTRIBUTION = "pakcheck"
+OWN_DISTRIBUTION = "streammedic"
 # The bootloader comes from this distribution.
 BOOTLOADER_DISTRIBUTION = "pyinstaller"
 PYTHON_LICENSE = "LICENSE.txt"

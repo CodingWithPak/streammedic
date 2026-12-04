@@ -8,9 +8,9 @@ the SHA-256 digest of the whole trimmed name (A to Z folded) beside it.
 import hashlib
 import re
 
-from pakcheck.model import CheckResult
-from pakcheck.powershell import PsResult
-from pakcheck.textlimit import MAX_TEXT_CHARS
+from streammedic.model import CheckResult
+from streammedic.powershell import PsResult
+from streammedic.textlimit import MAX_TEXT_CHARS
 
 
 def ok(records):

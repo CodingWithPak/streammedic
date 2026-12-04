@@ -2,7 +2,7 @@
 
 import pytest
 
-from pakcheck import devicekind, devicemaker, devicetext
+from streammedic import devicekind, devicemaker, devicetext
 
 NET = devicekind.CLASS_KINDS["net"]
 USB = devicekind.CLASS_KINDS["usb"]

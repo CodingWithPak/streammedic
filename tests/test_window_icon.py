@@ -1,7 +1,7 @@
 """The window carries the logo, and the taskbar identity cannot block it."""
 
-from pakcheck import release_facts
-from pakcheck.window import app
+from streammedic import release_facts
+from streammedic.window import app
 
 from windowhelpers import pump
 

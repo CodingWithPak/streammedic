@@ -6,7 +6,7 @@ import itertools
 
 from builders import app_crash, ok
 
-from pakcheck.rules import crashes
+from streammedic.rules import crashes
 
 KELVIN = "K"
 ASCII_NAME = "taskhostw.exe"

@@ -10,8 +10,8 @@ from __future__ import annotations
 import windowhelpers as h
 from PySide6.QtWidgets import QLabel
 
-from pakcheck.model import Finding, Severity
-from pakcheck.window import app
+from streammedic.model import Finding, Severity
+from streammedic.window import app
 
 CHECK = h.NAMES[1]
 GROUP = "A service keeps stopping"

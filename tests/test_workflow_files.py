@@ -10,7 +10,7 @@ import tomllib
 
 import pytest
 
-from pakcheck import release_facts
+from streammedic import release_facts
 from test_start_route import ROOT
 
 try:

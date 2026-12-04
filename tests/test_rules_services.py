@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, ok, service_failure, stamp
 
-from pakcheck.model import Severity, Status
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import services
+from streammedic.model import Severity, Status
+from streammedic.powershell import could_not_check
+from streammedic.rules import services
 
 
 def evaluate(collected):

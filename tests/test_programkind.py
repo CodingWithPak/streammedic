@@ -2,8 +2,8 @@
 
 import pytest
 
-from pakcheck import programkind
-from pakcheck.programkind import Kind, kind_of
+from streammedic import programkind
+from streammedic.programkind import Kind, kind_of
 
 
 @pytest.mark.parametrize(

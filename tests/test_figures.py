@@ -20,9 +20,9 @@ import test_scan
 import test_views_agree as views
 from builders import memory, ok, volume
 
-from pakcheck import figures, scan
-from pakcheck.model import Severity
-from pakcheck.rules import disk_memory
+from streammedic import figures, scan
+from streammedic.model import Severity
+from streammedic.rules import disk_memory
 
 GIB = 1024**3
 TENTH = Decimal("0.1")

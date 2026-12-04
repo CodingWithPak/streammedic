@@ -3,8 +3,8 @@
 import struct
 
 import pytest
-from pakcheck.assets import logo
-from pakcheck.window import theme
+from streammedic.assets import logo
+from streammedic.window import theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage
 

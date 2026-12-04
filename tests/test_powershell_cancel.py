@@ -7,8 +7,8 @@ import time
 
 from test_powershell import with_windows_folder
 
-from pakcheck import children, powershell
-from pakcheck.powershell import ProcessOutput
+from streammedic import children, powershell
+from streammedic.powershell import ProcessOutput
 
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
 

@@ -14,9 +14,9 @@ import dataclasses
 import builders as b
 import pytest
 
-from pakcheck.model import Report
-from pakcheck.rules import crashes, devices, disk_memory, services
-from pakcheck.window.findings import CheckList
+from streammedic.model import Report
+from streammedic.rules import crashes, devices, disk_memory, services
+from streammedic.window.findings import CheckList
 
 
 def crashes_of(*names, blue=False):

@@ -8,7 +8,7 @@ there.
 import pytest
 import windowhelpers as h
 
-from pakcheck.window import app, theme
+from streammedic.window import app, theme
 
 
 @pytest.fixture

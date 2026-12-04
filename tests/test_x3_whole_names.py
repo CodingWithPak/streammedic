@@ -12,10 +12,10 @@ from test_command_boundary import (
     run_with,
 )
 
-from pakcheck.collectors import crashes as crash_collector
-from pakcheck.collectors import services as service_collector
-from pakcheck.rules import crashes, services
-from pakcheck.textlimit import MAX_TEXT_CHARS
+from streammedic.collectors import crashes as crash_collector
+from streammedic.collectors import services as service_collector
+from streammedic.rules import crashes, services
+from streammedic.textlimit import MAX_TEXT_CHARS
 
 LONG_SERVICE = "Windows Audio".ljust(MAX_TEXT_CHARS) + "Lab"
 LONG_PROGRAM = "chrome.exe".ljust(MAX_TEXT_CHARS) + "Lab.exe"

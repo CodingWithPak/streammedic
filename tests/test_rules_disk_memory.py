@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, disk, low_memory, memory, ok, volume
 
-from pakcheck.model import Severity, Status
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import disk_memory
+from streammedic.model import Severity, Status
+from streammedic.powershell import could_not_check
+from streammedic.rules import disk_memory
 
 
 def evaluate(collected):

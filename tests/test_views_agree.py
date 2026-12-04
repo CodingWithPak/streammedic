@@ -21,10 +21,10 @@ import windowhelpers as h
 from builders import app_crash, device, disk, ok, service_failure
 from PySide6.QtWidgets import QLabel
 
-from pakcheck import scan, textview, verdict
-from pakcheck.model import Light, Severity
-from pakcheck.powershell import could_not_check
-from pakcheck.window import app, theme, verdictlight
+from streammedic import scan, textview, verdict
+from streammedic.model import Light, Severity
+from streammedic.powershell import could_not_check
+from streammedic.window import app, theme, verdictlight
 
 NAMES = {
     "Crashes": "garagebox.exe",

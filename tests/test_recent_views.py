@@ -19,10 +19,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QWidget
 from test_recent import TAKEN, aged, printed, timed
 
-from pakcheck import __main__ as entry
-from pakcheck import scan, verdict
-from pakcheck.model import Finding, Light, Note, Severity
-from pakcheck.window import app, theme
+from streammedic import __main__ as entry
+from streammedic import scan, verdict
+from streammedic.model import Finding, Light, Note, Severity
+from streammedic.window import app, theme
 
 HINT = "Use --show-all to see older results."
 

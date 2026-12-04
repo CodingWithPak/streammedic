@@ -8,8 +8,8 @@ import re
 
 from builders import all_texts, device, ok, service_failure
 
-from pakcheck.model import Severity, Status
-from pakcheck.rules import crashes, devices, disk_memory, services
+from streammedic.model import Severity, Status
+from streammedic.rules import crashes, devices, disk_memory, services
 
 DAYS = [2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 18]
 

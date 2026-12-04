@@ -24,9 +24,9 @@ from builders import app_crash, app_hang, crash_event, device, disk, ok
 from builders import service_failure
 from builders import stamp, volume
 
-from pakcheck import devicemaker, programkind, scan, servicenames
-from pakcheck.model import ShownReport
-from pakcheck.rules import crashes, devices, disk_memory, services
+from streammedic import devicemaker, programkind, scan, servicenames
+from streammedic.model import ShownReport
+from streammedic.rules import crashes, devices, disk_memory, services
 
 BACK = chr(92)
 CASES = 400

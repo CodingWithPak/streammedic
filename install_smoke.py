@@ -24,8 +24,8 @@ The steps, in order, each with its own failure sentence:
 
 Standard library only, so it runs before anything is installed. The
 program name, the installer identifier and the version are read from
-``src/pakcheck/release_facts.py`` and ``pyproject.toml``, and the checks
-from ``pakcheck.scan`` in the same checkout, never typed here.
+``src/streammedic/release_facts.py`` and ``pyproject.toml``, and the checks
+from ``streammedic.scan`` in the same checkout, never typed here.
 Everything that touches the machine goes through a ``System`` object, so
 the tests run the steps against a stand-in.
 """
@@ -113,7 +113,7 @@ class Places:
 
 
 def read_check_names(root=ROOT):
-    """The name of each check in ``pakcheck.scan.CHECKS`` under ``root``.
+    """The name of each check in ``streammedic.scan.CHECKS`` under ``root``.
 
     The scan module needs only the standard library, so it is imported
     from the checkout's ``src`` folder, which is put first on the path
@@ -122,14 +122,14 @@ def read_check_names(root=ROOT):
     source = str(Path(root) / "src")
     sys.path.insert(0, source)
     try:
-        scan = importlib.import_module("pakcheck.scan")
+        scan = importlib.import_module("streammedic.scan")
     finally:
         sys.path.remove(source)
     return tuple(check.name for check in scan.CHECKS)
 
 
 def read_facts(root=ROOT):
-    names = runpy.run_path(str(Path(root) / "src/pakcheck/release_facts.py"))
+    names = runpy.run_path(str(Path(root) / "src/streammedic/release_facts.py"))
     return Facts(
         display_name=names["DISPLAY_NAME"],
         installer_id=names["INSTALLER_ID"],

@@ -12,12 +12,12 @@ from test_command_boundary import (
     run_with,
 )
 
-from pakcheck import textview
-from pakcheck.collectors import crashes as crash_collector
-from pakcheck.collectors import services as service_collector
-from pakcheck.model import Note, Report, ToolNote
-from pakcheck.rules import crashes, services
-from pakcheck.textlimit import MAX_TEXT_CHARS
+from streammedic import textview
+from streammedic.collectors import crashes as crash_collector
+from streammedic.collectors import services as service_collector
+from streammedic.model import Note, Report, ToolNote
+from streammedic.rules import crashes, services
+from streammedic.textlimit import MAX_TEXT_CHARS
 
 INVENTED = "Marlow Bridge"
 

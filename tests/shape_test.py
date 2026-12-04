@@ -33,54 +33,54 @@ SOURCE_ROOT = "../src"
 # Dotted names of the modules or packages that decide. Example:
 # ("myapp.rules", "myapp.model").
 CORE = (
-    "pakcheck.children",
-    "pakcheck.collectors",
-    "pakcheck.containment",
-    "pakcheck.devicekind",
-    "pakcheck.devicemaker",
-    "pakcheck.devicetext",
-    "pakcheck.figures",
-    "pakcheck.listing",
-    "pakcheck.listmatch",
-    "pakcheck.lookback",
-    "pakcheck.messages",
-    "pakcheck.model",
-    "pakcheck.numberwords",
-    "pakcheck.powershell",
-    "pakcheck.programkind",
-    "pakcheck.release_facts",
-    "pakcheck.rules",
-    "pakcheck.running",
-    "pakcheck.scan",
-    "pakcheck.servicenames",
-    "pakcheck.textlimit",
-    "pakcheck.verdict",
+    "streammedic.children",
+    "streammedic.collectors",
+    "streammedic.containment",
+    "streammedic.devicekind",
+    "streammedic.devicemaker",
+    "streammedic.devicetext",
+    "streammedic.figures",
+    "streammedic.listing",
+    "streammedic.listmatch",
+    "streammedic.lookback",
+    "streammedic.messages",
+    "streammedic.model",
+    "streammedic.numberwords",
+    "streammedic.powershell",
+    "streammedic.programkind",
+    "streammedic.release_facts",
+    "streammedic.rules",
+    "streammedic.running",
+    "streammedic.scan",
+    "streammedic.servicenames",
+    "streammedic.textlimit",
+    "streammedic.verdict",
 )
 # Dotted names of the modules or packages that show. Example:
 # ("myapp.window", "myapp.textview").
 # The window is named module by module so its theme can be left out: the
 # theme holds colours, sizes, face names and the Qt style sheet, none of
 # them words a user reads. tests/test_shape_settings.py fails when a
-# module under src/pakcheck is in none of CORE, VIEWS or its own list of
+# module under src/streammedic is in none of CORE, VIEWS or its own list of
 # modules that are neither.
 VIEWS = (
-    "pakcheck.__main__",
-    "pakcheck.textview",
-    "pakcheck.window.app",
-    "pakcheck.window.findings",
-    "pakcheck.window.switch",
-    "pakcheck.window.verdictlight",
-    "pakcheck.window.worker",
-    "pakcheck.window.workingmark",
+    "streammedic.__main__",
+    "streammedic.textview",
+    "streammedic.window.app",
+    "streammedic.window.findings",
+    "streammedic.window.switch",
+    "streammedic.window.verdictlight",
+    "streammedic.window.worker",
+    "streammedic.window.workingmark",
 )
 # Top-level names a core module may never import. Example: ("tkinter",).
-# A name covers its submodules, so "pakcheck.window" also keeps the theme
+# A name covers its submodules, so "streammedic.window" also keeps the theme
 # and the window package itself out of the core.
 FORBIDDEN_IN_CORE = (
     "PySide6",
-    "pakcheck.__main__",
-    "pakcheck.textview",
-    "pakcheck.window",
+    "streammedic.__main__",
+    "streammedic.textview",
+    "streammedic.window",
 )
 # The least number of words that makes a string a sentence.
 MIN_WORDS = 4

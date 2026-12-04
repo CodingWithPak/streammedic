@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from pakcheck.model import (
+from streammedic.model import (
     CheckResult,
     Finding,
     Light,
@@ -132,7 +132,7 @@ def test_report_findings_run_worst_first_across_checks():
 
 
 def test_the_unread_space_note_takes_one_checked_drive_letter():
-    from pakcheck.model import Note, NotSafeError, ToolNote
+    from streammedic.model import Note, NotSafeError, ToolNote
 
     assert ToolNote(Note.SPACE_UNREAD, drive="D") == (
         "The free space of drive D: could not be read."

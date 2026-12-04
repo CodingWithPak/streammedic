@@ -2,7 +2,7 @@
 
 import pytest
 
-from pakcheck import devicemaker
+from streammedic import devicemaker
 
 
 @pytest.mark.parametrize(

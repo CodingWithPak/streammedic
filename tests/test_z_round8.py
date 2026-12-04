@@ -9,9 +9,9 @@ from builders import ok, service_failure
 from test_command_boundary import EXE, app_event, app_events, run_with
 from test_y_round7 import crash_titles_of
 
-from pakcheck import textview
-from pakcheck.model import CheckResult, NotSafeError, Report
-from pakcheck.rules import services
+from streammedic import textview
+from streammedic.model import CheckResult, NotSafeError, Report
+from streammedic.rules import services
 
 INVENTED = "Corvin Ledger"
 
@@ -88,8 +88,8 @@ def _crashes_with_paths(pairs):
 
 @needs_powershell
 def test_z3_a_padded_name_is_matched_to_its_own_folder():
-    from pakcheck.collectors import crashes as collector
-    from pakcheck.rules import crashes
+    from streammedic.collectors import crashes as collector
+    from streammedic.rules import crashes
 
     sep = chr(92)
     demo = sep.join(["D:", "Demo", "svchost.exe"])
@@ -121,8 +121,8 @@ def test_z2_appending_to_the_callers_notes_list_changes_nothing():
 
 @needs_powershell
 def test_z3_a_file_name_with_a_leading_space_is_matched_to_its_folder():
-    from pakcheck.collectors import crashes as collector
-    from pakcheck.rules import crashes
+    from streammedic.collectors import crashes as collector
+    from streammedic.rules import crashes
 
     sep = chr(92)
     demo = sep.join(["D:", "Demo", " svchost.exe"])

@@ -6,9 +6,9 @@ import inspect
 
 from builders import ok, service_failure
 
-from pakcheck import scan, textview
-from pakcheck.model import CheckResult, Report
-from pakcheck.rules import services
+from streammedic import scan, textview
+from streammedic.model import CheckResult, Report
+from streammedic.rules import services
 
 INVENTED = "Tamsin Courier"
 

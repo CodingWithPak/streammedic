@@ -15,13 +15,13 @@ from builders import BLUE_SCREEN_PROVIDER, ok
 
 from test_command_boundary import EXE, run_with
 
-from pakcheck import lookback, powershell, scan, textview
-from pakcheck.collectors import crashes as crashes_collector
-from pakcheck.collectors import disk_memory as disk_collector
-from pakcheck.collectors import services as services_collector
-from pakcheck.model import Status
-from pakcheck.powershell import PsResult
-from pakcheck.rules import _common, crashes, disk_memory, services
+from streammedic import lookback, powershell, scan, textview
+from streammedic.collectors import crashes as crashes_collector
+from streammedic.collectors import disk_memory as disk_collector
+from streammedic.collectors import services as services_collector
+from streammedic.model import Status
+from streammedic.powershell import PsResult
+from streammedic.rules import _common, crashes, disk_memory, services
 
 needs_powershell = pytest.mark.skipif(
     EXE is None or not EXE.is_file(), reason="Windows PowerShell is absent"

@@ -18,8 +18,8 @@ import random
 
 from builders import device, ok
 
-from pakcheck import devicekind, devicemaker, devicetext
-from pakcheck.rules import devices
+from streammedic import devicekind, devicemaker, devicetext
+from streammedic.rules import devices
 
 BACKSLASH = chr(92)
 

@@ -20,8 +20,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pakcheck import scan
-from pakcheck.powershell import PsResult
+from streammedic import scan
+from streammedic.powershell import PsResult
 
 IMAGES = Path(__file__).resolve().parent.parent / "docs" / "images"
 # File name, whether "Hide personal details" is on in that picture, and
@@ -173,7 +173,7 @@ def _open_finding(window, title_part: str) -> None:
 
 
 def _shown_window(finished: scan.Scan, hidden: bool, open_title: str):
-    from pakcheck.window import app
+    from streammedic.window import app
 
     qapp = app.make_application(["make_readme_screenshot"])
     window = app.MainWindow(lambda cancel: finished)

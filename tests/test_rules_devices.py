@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, device, ok
 
-from pakcheck.model import Severity, Status
-from pakcheck.powershell import could_not_check
-from pakcheck.rules import devices
+from streammedic.model import Severity, Status
+from streammedic.powershell import could_not_check
+from streammedic.rules import devices
 
 
 def shown(collected):
@@ -269,7 +269,7 @@ def test_no_status_and_no_code_says_nothing():
 
 
 def safe(*records):
-    from pakcheck import devicekind
+    from streammedic import devicekind
 
     return devices.evaluate(devicekind.generalize(ok(list(records))))
 
