@@ -107,9 +107,9 @@ def _healthy_disk_stubs():
 def run_with(stubs):
     """A runner that puts ``stubs`` in front of the real script."""
 
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         return powershell.run_process(
-            args[:-1] + [stubs + args[-1]], min(timeout, LIMIT)
+            args[:-1] + [stubs + args[-1]], min(timeout, LIMIT), env=env
         )
 
     return runner

@@ -50,7 +50,7 @@ def windows_folder(monkeypatch):
 
 
 def runner_of(stdout=b"", exit_code=0, timed_out=False):
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         return ProcessOutput(exit_code, stdout, timed_out)
 
     return runner

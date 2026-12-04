@@ -12,6 +12,12 @@ report and carry on past (access denied, a missing log) ends the run
 with an exit code, so a refused query can never read as an empty,
 healthy answer. "No events found" from the event log is not an error:
 ``Read-Log`` turns it into an empty list.
+
+PowerShell gets an environment made for it: the parent's copy without
+any setting that tells PowerShell where to look for modules or write its
+module cache, and a module path holding only the modules folder of the
+PowerShell home that Windows reports. A module folder on a share, set by
+a work PC's policy or a user, is never searched during a scan.
 """
 
 from __future__ import annotations
@@ -19,7 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -69,6 +75,13 @@ CANCELLED = "The scan was cancelled"
 
 _RELATIVE_PATH = Path("WindowsPowerShell") / "v1.0"
 _EXECUTABLE = "powershell.exe"
+_MODULES = "Modules"
+# Settings that steer where PowerShell looks for modules or writes its
+# module cache. The child never gets the parent's value of either; the
+# names are compared in capitals, as Windows ignores case in them. The
+# cache is not pointed at NUL: measured, that made the scan about 2.7
+# seconds slower.
+_MODULE_SETTINGS = ("PSMODULEPATH", "PSMODULEANALYSISCACHEPATH")
 # A drive letter, a colon and a back slash: the only system folder used.
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:\\")
 _MAX_PATH = 260
@@ -85,7 +98,9 @@ class PsResult:
     incomplete: bool = False
 
 
-Runner = Callable[[list[str], float], ProcessOutput]
+# A runner takes the command line, the time limit and, by name, the
+# child's environment (``env``).
+Runner = Callable[..., ProcessOutput]
 
 
 def could_not_check(reason: str) -> PsResult:
@@ -120,20 +135,52 @@ def windows_system_folder() -> str | None:
 system_folder = windows_system_folder
 
 
-def powershell_path() -> Path | None:
-    """Windows PowerShell under the system folder Windows reports, or None.
+def powershell_home() -> Path | None:
+    """The Windows PowerShell folder under the system folder, or None.
 
-    Only a folder on a drive letter is used; anything else gives None.
+    Only a system folder on a drive letter is used; anything else gives
+    None.
     """
     folder = system_folder()
     if not folder or not _DRIVE_PATH.match(folder):
         return None
-    return Path(folder) / _RELATIVE_PATH / _EXECUTABLE
+    return Path(folder) / _RELATIVE_PATH
 
 
-def run_process(args: list[str], timeout: float) -> ProcessOutput:
-    """Run ``args`` with a time and an output limit, owned to the end."""
-    return ChildOwner().run(args, timeout)
+def powershell_path() -> Path | None:
+    """Windows PowerShell under the system folder Windows reports, or None."""
+    home = powershell_home()
+    return None if home is None else home / _EXECUTABLE
+
+
+def child_environment(
+    home: Path, parent: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """The environment PowerShell from ``home`` is started with.
+
+    A copy of ``parent`` (this process's environment by default) without
+    the module settings, and a module path of ``home``'s modules folder
+    only. Windows PowerShell itself adds the Program Files modules
+    folder, which Windows reports, not the environment.
+    """
+    source = os.environ if parent is None else parent
+    env = {
+        name: value
+        for name, value in source.items()
+        if name.upper() not in _MODULE_SETTINGS
+    }
+    env["PSModulePath"] = str(home / _MODULES)
+    return env
+
+
+def run_process(
+    args: list[str], timeout: float, env: Mapping[str, str] | None = None
+) -> ProcessOutput:
+    """Run ``args`` with a time and an output limit, owned to the end.
+
+    ``env`` is the child's environment; None passes this process's on.
+    """
+    return ChildOwner().run(args, timeout, env=env)
 
 
 def cancellable_runner(should_stop: Callable[[], bool]) -> Runner:
@@ -182,7 +229,9 @@ def run_json(
         script_for(command),
     ]
     try:
-        output = (runner or run_process)(args, timeout)
+        output = (runner or run_process)(
+            args, timeout, env=child_environment(exe.parent)
+        )
     except Exception:  # noqa: BLE001 - any failure is "could not check"
         return could_not_check("PowerShell could not be started")
     if output.cancelled:

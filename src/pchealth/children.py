@@ -22,7 +22,7 @@ import os
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 # How often a waiting run looks at its stop signal, in seconds.
@@ -142,12 +142,14 @@ class ChildOwner:
         args: list[str],
         timeout: float,
         max_bytes: int = MAX_OUTPUT_BYTES,
+        env: Mapping[str, str] | None = None,
     ) -> ProcessOutput:
         """Run ``args`` with a time limit and an output limit.
 
         The child is ended when the time runs out, when its output
         passes ``max_bytes`` or as soon as ``should_stop()`` is true. If
-        it is already true, nothing is started.
+        it is already true, nothing is started. ``env`` is the child's
+        environment; None passes this process's on.
         """
         if not self._begin():
             return ProcessOutput(None, b"", cancelled=True)
@@ -157,6 +159,7 @@ class ChildOwner:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
+                env=env,
                 creationflags=_CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
         except BaseException:

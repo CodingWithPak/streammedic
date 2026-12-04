@@ -21,6 +21,11 @@ first. Each item says why it is open.
   makes one normalised value from an event's path (ASCII space and tab trimmed, A to Z in
   lower case) and compares it exactly. Do not add special cases to that rule; the class
   check `tests/test_crash_path_class.py` holds it.
+- **PowerShell's module search is limited, not closed.** The child gets a module path of
+  the PowerShell home's modules folder only (taken on 2026-12-03, once declined); Windows
+  PowerShell itself adds the Program Files modules folder, which Windows reports. Its module
+  cache stays at the default place: pointing it at `NUL` was measured and made the scan
+  about 2.7 seconds slower (median of three runs, 3.3 s against 6.0 s).
 - **Program names are shown in lower case** when names are shown, for the same reason.
 - **The date of an unexpected shutdown** is the date Windows recorded it, which is the next
   start; the line says "recorded on".
@@ -30,9 +35,6 @@ first. Each item says why it is open.
 
 ## Declined
 
-- **A PC whose PowerShell module path points at a network share** could contact it while a
-  command is looked up. Traced by a reviewer, not observed. If it is ever taken up: give
-  the child process a module path of the system folders only.
 - **A service whose display name is only digits.**
 
 ## Before this goes public
@@ -108,6 +110,8 @@ today.
 
 - Read only. No network. Nothing written during a scan. No administrator rights.
 - Every PowerShell command is a fixed constant; nothing is interpolated into it.
+- PowerShell starts with an environment made for it (`powershell.child_environment`): the
+  parent's module path and module cache setting are never passed on.
 - With hiding on, nothing from a record's text fields is copied to output. New text shown in
   that mode comes from a fixed list or a sentence in the code, and the closed-set and paired
   tests in `tests/test_hidden_closed.py` are extended to cover it.

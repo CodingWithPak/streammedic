@@ -26,7 +26,7 @@ def test_x2_a_linked_system_root_is_never_touched(monkeypatch):
     )
     calls = []
 
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         calls.append(args)
         return powershell.ProcessOutput(0, b"[]", False)
 

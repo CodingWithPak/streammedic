@@ -5,6 +5,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from pchealth import powershell
 from pchealth.powershell import ProcessOutput
 
@@ -15,11 +17,13 @@ FAKE_SYSTEM = os.path.join("C:" + os.sep, "Example", "Windows", "System32")
 def fake_runner(stdout=b"", exit_code=0, timed_out=False):
     calls = []
 
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         calls.append((args, timeout))
+        runner.envs.append(env)
         return ProcessOutput(exit_code, stdout, timed_out)
 
     runner.calls = calls
+    runner.envs = []
     return runner
 
 
@@ -144,7 +148,7 @@ def test_non_zero_exit_is_could_not_check(monkeypatch):
 
 
 def test_runner_that_raises_is_could_not_check(monkeypatch):
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         raise OSError("boom EXAMPLE-PC")
 
     result = _run(monkeypatch, runner)
@@ -165,3 +169,76 @@ def test_real_process_output_is_captured():
     out = powershell.run_process([sys.executable, "-c", "print('[]')"], 20)
     assert out.exit_code == 0 and out.stdout.strip() == b"[]"
     assert not out.timed_out
+
+
+# --- the child's own environment (review R1-2) -------------------------
+
+# Invented: a module folder on a share, as a work PC might set it.
+SHARE_MODULES = "\\\\" + "example-server" + "\\" + "ps-modules"
+INVENTED_PERSONAL = os.path.join("C:" + os.sep, "Example", "Modules")
+
+
+def test_the_child_gets_no_entry_of_the_parents_module_path(monkeypatch):
+    monkeypatch.setenv("PSModulePath", SHARE_MODULES + ";" + INVENTED_PERSONAL)
+    runner = fake_runner(b"[]")
+    assert _run(monkeypatch, runner).ok
+    (env,) = runner.envs
+    given = [k for k in env if k.upper() == "PSMODULEPATH"]
+    assert given == ["PSModulePath"]
+    entries = env["PSModulePath"].split(";")
+    assert SHARE_MODULES not in entries and INVENTED_PERSONAL not in entries
+    for entry in entries:
+        assert entry.lower().startswith(FAKE_SYSTEM.lower() + os.sep), entry
+
+
+def test_the_child_module_path_is_the_powershell_home_modules(monkeypatch):
+    runner = fake_runner(b"[]")
+    _run(monkeypatch, runner)
+    home = os.path.join(FAKE_SYSTEM, "WindowsPowerShell", "v1.0")
+    assert runner.envs[0]["PSModulePath"] == os.path.join(home, "Modules")
+
+
+def test_the_parents_module_cache_setting_is_not_passed_on(monkeypatch):
+    monkeypatch.setenv("PSModuleAnalysisCachePath", SHARE_MODULES)
+    runner = fake_runner(b"[]")
+    _run(monkeypatch, runner)
+    cache = [
+        v
+        for k, v in runner.envs[0].items()
+        if k.upper() == "PSMODULEANALYSISCACHEPATH"
+    ]
+    assert SHARE_MODULES not in cache
+
+
+def test_the_rest_of_the_environment_is_kept(monkeypatch):
+    # PowerShell needs SystemRoot, TEMP and the like to start at all.
+    monkeypatch.setenv("PCHEALTH_EXAMPLE_SETTING", "kept")
+    runner = fake_runner(b"[]")
+    _run(monkeypatch, runner)
+    assert runner.envs[0]["PCHEALTH_EXAMPLE_SETTING"] == "kept"
+
+
+def test_a_real_child_receives_the_environment_it_is_given():
+    shown = "import os; print(os.environ.get('PCHEALTH_EXAMPLE', ''))"
+    env = dict(os.environ, PCHEALTH_EXAMPLE="given")
+    out = powershell.run_process([sys.executable, "-c", shown], 20, env=env)
+    assert out.stdout.strip() == b"given"
+
+
+@pytest.mark.skipif(
+    powershell.windows_system_folder() is None, reason="needs Windows"
+)
+def test_real_powershell_searches_no_module_folder_of_the_parent(
+    monkeypatch,
+):
+    monkeypatch.setenv("PSModulePath", SHARE_MODULES)
+    listing = (
+        "ConvertTo-Json -Compress -InputObject @($env:PSModulePath -split ';'"
+        " | ForEach-Object {[pscustomobject]@{Folder=$_}})"
+    )
+    result = powershell.run_json(listing, 60)
+    assert result.ok, result.reason
+    folders = [record["Folder"] for record in result.records]
+    assert SHARE_MODULES not in folders
+    system = powershell.windows_system_folder().lower()
+    assert any(folder.lower().startswith(system) for folder in folders)

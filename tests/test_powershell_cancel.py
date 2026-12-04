@@ -106,7 +106,7 @@ def test_time_limit_still_ends_the_child(monkeypatch):
 def test_cancelled_run_is_could_not_check(monkeypatch):
     with_windows_folder(monkeypatch)
 
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         return ProcessOutput(None, b"", cancelled=True)
 
     result = powershell.run_json("Get-Date", 5, runner=runner)
@@ -205,7 +205,7 @@ def test_output_within_the_limit_is_returned_whole():
 def test_too_much_output_is_could_not_check(monkeypatch):
     with_windows_folder(monkeypatch)
 
-    def runner(args, timeout):
+    def runner(args, timeout, env=None):
         return ProcessOutput(None, b"", too_large=True)
 
     result = powershell.run_json("Get-Date", 5, runner=runner)
