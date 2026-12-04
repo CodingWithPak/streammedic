@@ -1,4 +1,4 @@
-# Developing PC Health Check
+# Developing PakCheck
 
 Running the program from source, building the program folder and the installer, running
 the tests and the checks, and the limits of the project. For how the program works, see
@@ -43,7 +43,7 @@ with Python 3.13.6:
 From the repository root:
 
 ```
-.venv\Scripts\python -m pchealth
+.venv\Scripts\python -m pakcheck
 ```
 
 The window opens at once and scans while it shows a small pencil loop (drawn still if
@@ -55,7 +55,7 @@ scan.
 To print the result as plain text instead of opening a window:
 
 ```
-.venv\Scripts\python -m pchealth --text
+.venv\Scripts\python -m pakcheck --text
 ```
 
 It prints a verdict line, then each check. The verdict line uses the same words as the
@@ -68,14 +68,14 @@ Two options belong to text mode only. `--show-all` also shows results older than
 names, paths and addresses that are hidden by default (see [PRIVACY.md](PRIVACY.md)):
 
 ```
-.venv\Scripts\python -m pchealth --text --show-all
-.venv\Scripts\python -m pchealth --text --show-identifying
+.venv\Scripts\python -m pakcheck --text --show-all
+.venv\Scripts\python -m pakcheck --text --show-identifying
 ```
 
 A short usage message:
 
 ```
-.venv\Scripts\python -m pchealth --help
+.venv\Scripts\python -m pakcheck --help
 ```
 
 ## Build the program
@@ -88,21 +88,21 @@ its own program file. After the set-up above, run this from the repository root:
 .venv\Scripts\python build_program.py
 ```
 
-It uses PyInstaller and writes `dist\PC Health Check\PC Health Check.exe` as a windowed
+It uses PyInstaller and writes `dist\PakCheck\PakCheck.exe` as a windowed
 program (no console) in one folder, with the project's icon and the product name and file
-description "PC Health Check". The `build` and `dist` folders are ignored by Git.
+description "PakCheck". The `build` and `dist` folders are ignored by Git.
 `--dist` and `--work` choose other output and work folders.
 
 Each build removes its own old output first, leaves out the Qt modules the program does
 not use, writes the third-party notices and licence texts into the folder, and scans every
 file for the building user's home-folder path, refusing the build if one holds it. The
-program starts exactly as `python -I -m pchealth` does, with the same job object that ends
+program starts exactly as `python -I -m pakcheck` does, with the same job object that ends
 every process the tool started when it exits.
 
-A test that runs a real build is skipped unless `PCHEALTH_RUN_BUILD_TEST` is set.
+A test that runs a real build is skipped unless `PAKCHECK_RUN_BUILD_TEST` is set.
 
-The logo is drawn by code: `.venv\Scripts\python -m pchealth.assets` rebuilds the icon and
-its two previews in `src/pchealth/assets`.
+The logo is drawn by code: `.venv\Scripts\python -m pakcheck.assets` rebuilds the icon and
+its two previews in `src/pakcheck/assets`.
 
 ## Build the installer
 
@@ -114,19 +114,19 @@ It needs Inno Setup 6 (its compiler is `ISCC.exe`). From the repository root:
 ```
 
 It finds the compiler first, builds the program afresh, compiles `packaging\installer.iss`
-and writes `dist\installer\PC-Health-Check-Setup-<version>.exe` and, beside it, a
+and writes `dist\installer\PakCheck-Setup-<version>.exe` and, beside it, a
 `.sha256` file holding the file's checksum and its name. `--dist` and `--work` choose
 other folders.
 
 The version is typed in one place only, the `version` line of `pyproject.toml`. The
 installer's name, the file properties and the entry in "Installed apps" are all made from
-it. Names and identifiers are in `src/pchealth/release_facts.py`. A test fails if either is
+it. Names and identifiers are in `src/pakcheck/release_facts.py`. A test fails if either is
 written anywhere else.
 
 Running the installer installs the program on the PC it runs on. Try it in a throwaway
 Windows, such as Windows Sandbox, not on a working PC. A test that builds and compiles an
 installer, and reads its file properties, icon and checksum without running it, is skipped
-unless `PCHEALTH_RUN_INSTALLER_TEST` is set.
+unless `PAKCHECK_RUN_INSTALLER_TEST` is set.
 
 Making a release (tag, workflow, the check before publishing) is in
 [RELEASING.md](RELEASING.md).

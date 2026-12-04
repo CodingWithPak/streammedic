@@ -1,4 +1,4 @@
-# Releasing PC Health Check
+# Releasing PakCheck
 
 These are the owner's steps for putting out a new version. The installer is
 built on GitHub's own machine, never on your PC, so it holds nothing from your

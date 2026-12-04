@@ -1,4 +1,4 @@
-# Privacy: what PC Health Check never does
+# Privacy: what PakCheck never does
 
 The promises the program keeps, and how each is kept and checked. The short version is
 in the [README](../README.md#what-it-never-does).
@@ -52,7 +52,7 @@ The window has a switch, "Hide personal details", which is on every time the
 window opens. Text mode behaves the same way unless asked otherwise:
 
 ```
-.venv\Scripts\python -m pchealth --text --show-identifying
+.venv\Scripts\python -m pakcheck --text --show-identifying
 ```
 
 With the switch on, every character the tool shows (in the window and in text
@@ -139,7 +139,7 @@ that program names are in lower case.
 The installer and the uninstaller make the same promises as the program.
 
 - **No administrator rights.** The installer installs for the current user only, into
-  that user's own programs folder (`%LOCALAPPDATA%\Programs\PC Health Check`). It never
+  that user's own programs folder (`%LOCALAPPDATA%\Programs\PakCheck`). It never
   asks Windows for administrator rights.
 - **No network connection.** In Windows Sandbox, a network log was sampled once a second
   during an install, a full scan, closing the program and an uninstall. It showed no

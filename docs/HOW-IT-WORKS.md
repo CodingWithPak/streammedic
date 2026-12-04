@@ -1,4 +1,4 @@
-# How PC Health Check works
+# How PakCheck works
 
 What each check looks at, how events are counted, what the window shows by default,
 and the pieces the program is made of. For what it never does, see
@@ -72,7 +72,7 @@ option; when anything is hidden, the output ends with
 `Use --show-all to see older results.`
 
 ```
-.venv\Scripts\python -m pchealth --text --show-all
+.venv\Scripts\python -m pakcheck --text --show-all
 ```
 
 A grouped finding is judged by its most recent event and keeps its 30-day
@@ -84,7 +84,7 @@ PowerShell, which it uses to read, may update a cache of its own (see
 
 ## How it is built
 
-The program is the package `pchealth` (under `src`). Reading Windows, judging
+The program is the package `pakcheck` (under `src`). Reading Windows, judging
 what was read, choosing the text to show and drawing the window are separate pieces, so
 each can be tested and replaced alone.
 

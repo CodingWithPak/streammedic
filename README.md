@@ -1,10 +1,10 @@
-# PC Health Check
+# PakCheck
 
-PC Health Check looks at your Windows 11 PC and tells you in plain English whether anything is wrong and what to do about it. It only reads. The program itself changes no setting and writes no file, and it sends nothing over the network. It reads through Windows PowerShell, which may update a cache of its own ([details](docs/PRIVACY.md#the-powershell-cache)).
+PakCheck looks at your Windows 11 PC and tells you in plain English whether anything is wrong and what to do about it. It only reads. The program itself changes no setting and writes no file, and it sends nothing over the network. It reads through Windows PowerShell, which may update a cache of its own ([details](docs/PRIVACY.md#the-powershell-cache)).
 
-[Download](https://github.com/CodingWithPak/pc-health-check/releases/latest) · [What it checks](#what-it-checks) · [Privacy](docs/PRIVACY.md)
+[Download](https://github.com/CodingWithPak/pakcheck/releases/latest) · [What it checks](#what-it-checks) · [Privacy](docs/PRIVACY.md)
 
-<img src="docs/images/window-hidden.png" width="450" alt="The PC Health Check window: a red light, the sentence 'Five things need attention.', a list of findings, and one finding open with its steps.">
+<img src="docs/images/window-hidden.png" width="450" alt="The PakCheck window: a red light, the sentence 'Five things need attention.', a list of findings, and one finding open with its steps.">
 
 The picture shows invented findings for a made-up PC.
 
@@ -37,8 +37,8 @@ something it could not read. The details are in [docs/HOW-IT-WORKS.md](docs/HOW-
 This needs Windows 11, 64-bit. It needs no Python and no terminal. The installer is about
 22 MB, and the installed program takes about 70 MB.
 
-1. Open <https://github.com/CodingWithPak/pc-health-check/releases/latest> and download
-   `PC-Health-Check-Setup-<version>.exe`, where `<version>` is the version number shown
+1. Open <https://github.com/CodingWithPak/pakcheck/releases/latest> and download
+   `PakCheck-Setup-<version>.exe`, where `<version>` is the version number shown
    on that page.
 
    Your browser may warn that the file is not commonly downloaded and ask whether to keep
@@ -47,7 +47,7 @@ This needs Windows 11, 64-bit. It needs no Python and no terminal. The installer
 
    To check the download (optional), also download the `.sha256` file beside it. In
    PowerShell, in the folder that holds both files, run
-   `Get-FileHash .\PC-Health-Check-Setup-*.exe -Algorithm SHA256` and compare the
+   `Get-FileHash .\PakCheck-Setup-*.exe -Algorithm SHA256` and compare the
    result with the text in the `.sha256` file. Capital and small letters count as the same.
 2. Open the downloaded file. Windows shows a blue box titled "Windows protected your PC".
    Choose "More info".
@@ -65,18 +65,18 @@ This needs Windows 11, 64-bit. It needs no Python and no terminal. The installer
 
    ![The installer's page "Ready to Install", listing the Desktop shortcut.](docs/images/installer-ready.png)
 
-5. The last page offers to start PC Health Check. Choose "Finish". The program is now in the
+5. The last page offers to start PakCheck. Choose "Finish". The program is now in the
    Start menu, and on the Desktop if you left that box ticked.
 
-   ![The installer's last page, with "Launch PC Health Check" ticked.](docs/images/installer-finished.png)
+   ![The installer's last page, with "Launch PakCheck" ticked.](docs/images/installer-finished.png)
 
 The installer installs for your user account only, into your own programs folder. It
 never asks for administrator rights.
 
-If PC Health Check is open while you run the installer, for example to update it, the
+If PakCheck is open while you run the installer, for example to update it, the
 installer asks you to close it first:
 
-![A message saying Setup has detected that PC Health Check is currently running, with OK and Cancel.](docs/images/installer-close-program.png)
+![A message saying Setup has detected that PakCheck is currently running, with OK and Cancel.](docs/images/installer-close-program.png)
 
 Close the program, then choose "OK". To update, run the newer installer. If an update is
 cancelled halfway, run the installer again.
@@ -96,8 +96,8 @@ For developers. This needs Windows 11, Python 3.13 or newer, and Git. Run these 
 shell:
 
 ```
-git clone https://github.com/CodingWithPak/pc-health-check.git
-cd pc-health-check
+git clone https://github.com/CodingWithPak/pakcheck.git
+cd pakcheck
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
@@ -105,8 +105,8 @@ python -m venv .venv
 Nothing is installed outside `.venv`. Then start the window, or print the result as text:
 
 ```
-.venv\Scripts\python -m pchealth
-.venv\Scripts\python -m pchealth --text
+.venv\Scripts\python -m pakcheck
+.venv\Scripts\python -m pakcheck --text
 ```
 
 Building the program folder and the installer, running the tests and making a release are
@@ -114,7 +114,7 @@ in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## First minute
 
-1. Start PC Health Check from the Desktop icon or the Start menu. The window opens and
+1. Start PakCheck from the Desktop icon or the Start menu. The window opens and
    scans at once.
 2. Read the top. The light and the sentence say the same thing. Green means no check found
    a problem. Yellow means at least one warning. Red means at least one problem. If no
@@ -146,18 +146,18 @@ text needs somewhere to go. Send it to a file. In PowerShell, from the installed
 folder, run:
 
 ```
-cd "$env:LOCALAPPDATA\Programs\PC Health Check"
-$run = Start-Process -FilePath ".\PC Health Check.exe" -ArgumentList "--text" -RedirectStandardOutput "$env:TEMP\pc-health-check.log" -Wait -NoNewWindow -PassThru
+cd "$env:LOCALAPPDATA\Programs\PakCheck"
+$run = Start-Process -FilePath ".\PakCheck.exe" -ArgumentList "--text" -RedirectStandardOutput "$env:TEMP\pakcheck.log" -Wait -NoNewWindow -PassThru
 $run.ExitCode
 ```
 
-Then open `pc-health-check.log` in your temporary folder. The exit code is 0 when the text
+Then open `pakcheck.log` in your temporary folder. The exit code is 0 when the text
 was written. Without a place to send the text, the installed program exits with code 3,
-prints nothing and does not scan. Do not start it with `& ".\PC Health Check.exe" --text >
+prints nothing and does not scan. Do not start it with `& ".\PakCheck.exe" --text >
 file` in PowerShell: with a windowed Python program, PowerShell did not wait for it and the
 file stayed empty.
 
-What was tried. From a source checkout, `python -m pchealth --text > file` wrote the text
+What was tried. From a source checkout, `python -m pakcheck --text > file` wrote the text
 and exited with code 0. The installed program was run in Windows Sandbox with its output
 redirected to a file (exit code 0) and without (exit code 3). The `Start-Process` lines
 above were run only with a windowed Python program in place of the installed program
@@ -166,10 +166,10 @@ installed program itself.
 
 ## Remove it
 
-Open Settings, then Apps, then Installed apps. Find "PC Health Check", choose the three
+Open Settings, then Apps, then Installed apps. Find "PakCheck", choose the three
 dots beside it, and choose Uninstall.
 
-![Windows Settings, Installed apps: the PC Health Check entry with its version and size.](docs/images/installed-apps.png)
+![Windows Settings, Installed apps: the PakCheck entry with its version and size.](docs/images/installed-apps.png)
 
 This removes the program folder, the Start menu entry, the Desktop icon and the entry in
 "Installed apps". In Windows Sandbox, nothing named for the program remained under the
