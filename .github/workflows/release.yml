@@ -1,0 +1,240 @@
+name: Release
+
+# Runs when a tag that starts with "v" is pushed. It builds the installer
+# on GitHub's machine and leaves a DRAFT release for the owner to read and
+# publish. The workflow never publishes anything. Nothing here uses a
+# secret, and no step prints the environment.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# Two runs for one tag never overlap.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Job 1 reads the repository and builds. It holds no write permission.
+  build:
+    name: Check the tag, test and build
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # The whole history, so the tag's commit can be compared with main.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python 3.13.6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.6"
+
+      # The tag is only ever text here: it is passed in the environment and
+      # read as an argument, never placed inside the script.
+      - name: Check the tag against the version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python -m release_tag $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The tag's commit must already be on main, so a tag cannot publish
+      # code that never went through main.
+      - name: Check that the tag's commit is on main
+        run: |
+          git rev-parse --verify --quiet refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output 'The branch main was not fetched, so the tag cannot be checked.'
+            exit 1
+          }
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git merge-base --is-ancestor $commit refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "The tag's commit $commit is not part of main. Nothing was built."
+            exit 1
+          }
+          Write-Output "The tag's commit $commit is part of main."
+
+      - name: Create the virtual environment
+        run: python -m venv .venv
+
+      - name: Install the pinned packages
+        run: .venv\Scripts\python.exe -m pip install --require-hashes -r requirements\dev.txt
+
+      - name: Install the program
+        run: .venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+
+      # Inno Setup 6.7.3, from the vendor's own release page. The digest is
+      # the SHA-256 the winget manifest for JRSoftware.InnoSetup 6.7.3
+      # publishes for this file. The step stops when the download differs.
+      - name: Install Inno Setup 6.7.3
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+          INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $file
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+          if ($actual -ne $env:INNO_SHA256) {
+            Write-Output "The Inno Setup download has the digest $actual, not the expected one. Stopping."
+            exit 1
+          }
+          $run = Start-Process -FilePath $file -Wait -PassThru -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($run.ExitCode -ne 0) {
+            Write-Output "The Inno Setup installer ended with exit code $($run.ExitCode)."
+            exit 1
+          }
+          $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            Write-Output 'Inno Setup installed, but ISCC.exe is not in the per-user programs folder.'
+            exit 1
+          }
+
+      - name: Run the tests
+        run: |
+          .venv\Scripts\python.exe -m pytest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build the program and the installer
+        run: |
+          .venv\Scripts\python.exe build_installer.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The commit and the installer's digest, written where the owner can
+      # compare them with the draft release before publishing.
+      - name: Write the commit and the digest to the run summary
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $installer = Get-ChildItem -LiteralPath dist\installer -Filter '*.exe'
+          if (@($installer).Count -ne 1) {
+            Write-Output 'Expected exactly one installer file.'
+            exit 1
+          }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
+          $line = (Get-Content -LiteralPath ($installer.FullName + '.sha256') -Raw).Trim()
+          if ($line -ne "$digest  $($installer.Name)") {
+            Write-Output 'The .sha256 file does not agree with the installer.'
+            exit 1
+          }
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value @(
+            "## Release build for $env:TAG",
+            '',
+            "- Commit: $commit",
+            "- Installer: $($installer.Name)",
+            "- SHA-256: $digest"
+          )
+
+      - name: Keep the installer and its checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist/installer/*
+          if-no-files-found: error
+          retention-days: 30
+
+      # For the owner's check before publishing: this folder is scanned for
+      # personal details on the owner's own PC.
+      - name: Keep the built program folder
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-folder
+          path: dist/PC Health Check
+          if-no-files-found: error
+          retention-days: 30
+
+  # Job 2 is the only one that can write. It runs no code from the
+  # repository (there is no checkout) and attaches two files to a draft.
+  draft:
+    name: Make or update the draft release
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Get the installer and its checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: installer
+
+      - name: Check the checksum file against the installer
+        run: |
+          $files = Get-ChildItem -LiteralPath installer -File
+          $installer = @($files | Where-Object { $_.Extension -eq '.exe' })
+          $checksum = @($files | Where-Object { $_.Extension -eq '.sha256' })
+          if (@($files).Count -ne 2 -or $installer.Count -ne 1 -or $checksum.Count -ne 1) {
+            Write-Output 'Expected exactly one installer and one .sha256 file.'
+            exit 1
+          }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer[0].FullName).Hash.ToLowerInvariant()
+          $line = (Get-Content -LiteralPath $checksum[0].FullName -Raw).Trim()
+          if ($line -ne "$digest  $($installer[0].Name)") {
+            Write-Output 'The .sha256 file does not agree with the installer.'
+            exit 1
+          }
+
+      # A release that is already published is never touched again. The
+      # check fails closed: if GitHub cannot be asked, the run stops.
+      - name: Refuse a tag whose release is already published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          $json = gh release list --repo $env:REPO --limit 1000 --json tagName,isDraft
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output 'Could not list the releases, so nothing was changed.'
+            exit 1
+          }
+          $same = @(($json -join "`n") | ConvertFrom-Json | Where-Object { $_.tagName -eq $env:TAG })
+          $published = @($same | Where-Object { -not $_.isDraft })
+          if ($published.Count -gt 0) {
+            Write-Output "The release for $env:TAG is already published. Nothing was changed."
+            exit 1
+          }
+
+      # The release stays a draft: no step here publishes it. Only the
+      # installer and its .sha256 are attached.
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          $installer = (Get-ChildItem -LiteralPath installer -Filter '*.exe').FullName
+          $checksum = (Get-ChildItem -LiteralPath installer -Filter '*.sha256').FullName
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          $notes = "Draft made by the release workflow from commit $env:COMMIT. SHA-256 of the installer: $digest. Compare this digest with the run summary before publishing."
+          $json = gh release list --repo $env:REPO --limit 1000 --json tagName,isDraft
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $drafts = @(($json -join "`n") | ConvertFrom-Json | Where-Object { $_.tagName -eq $env:TAG })
+          if ($drafts.Count -gt 0) {
+            gh release upload $env:TAG $installer $checksum --clobber --repo $env:REPO
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            gh release edit $env:TAG --notes $notes --repo $env:REPO
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          } else {
+            gh release create $env:TAG $installer $checksum --draft --verify-tag --title "PC Health Check $env:TAG" --notes $notes --repo $env:REPO
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }

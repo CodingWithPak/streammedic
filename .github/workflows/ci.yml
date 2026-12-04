@@ -1,7 +1,9 @@
 name: CI
 
-# Runs the tests and the linters on every push and every pull request.
-# Nothing here uses a secret, and no step prints the environment.
+# Runs the tests and the linters on every push and every pull request,
+# builds the program and the installer, and checks that the installer
+# refuses a Windows older than Windows 11. Nothing here uses a secret,
+# and no step prints the environment.
 on:
   push:
   pull_request:
@@ -51,3 +53,151 @@ jobs:
 
       - name: Check the formatting with black
         run: .venv\Scripts\python.exe -m black --check .
+
+  # The frozen program and the installer, built the way a release builds
+  # them, with Inno Setup at one exact version.
+  build:
+    name: Build the program and the installer
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13.6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.6"
+
+      - name: Create the virtual environment
+        run: python -m venv .venv
+
+      - name: Install the pinned packages
+        run: .venv\Scripts\python.exe -m pip install --require-hashes -r requirements\dev.txt
+
+      - name: Install the program
+        run: .venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+
+      # Inno Setup 6.7.3, from the vendor's own release page. The digest is
+      # the SHA-256 the winget manifest for JRSoftware.InnoSetup 6.7.3
+      # publishes for this file. The step stops when the download differs.
+      - name: Install Inno Setup 6.7.3
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+          INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $file
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+          if ($actual -ne $env:INNO_SHA256) {
+            Write-Output "The Inno Setup download has the digest $actual, not the expected one. Stopping."
+            exit 1
+          }
+          $run = Start-Process -FilePath $file -Wait -PassThru -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($run.ExitCode -ne 0) {
+            Write-Output "The Inno Setup installer ended with exit code $($run.ExitCode)."
+            exit 1
+          }
+          $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            Write-Output 'Inno Setup installed, but ISCC.exe is not in the per-user programs folder.'
+            exit 1
+          }
+
+      - name: Build the program and the installer
+        run: |
+          .venv\Scripts\python.exe build_installer.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The opt-in tests build again into a temporary folder and then look
+      # at the result; the first one starts the frozen program.
+      - name: Test the frozen program
+        env:
+          PCHEALTH_RUN_BUILD_TEST: "1"
+        run: |
+          .venv\Scripts\python.exe -m pytest tests\test_real_build.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Test the installer file
+        env:
+          PCHEALTH_RUN_INSTALLER_TEST: "1"
+        run: |
+          .venv\Scripts\python.exe -m pytest tests\test_real_installer.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Only the installer and its checksum go to the next job.
+      - name: Keep the installer for the next job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist/installer/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # The installer must refuse a Windows older than Windows 11. The
+  # windows-2022 image is build 20348, which is older than build 22000.
+  old-windows:
+    name: The installer refuses Windows before 11
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Get the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: installer
+
+      - name: Check that this machine is older than Windows 11
+        run: |
+          $build = [Environment]::OSVersion.Version.Build
+          Write-Output "Windows build $build"
+          if ($build -ge 22000) {
+            Write-Output 'This runner is Windows 11 or newer, so the refusal cannot be tested here.'
+            exit 1
+          }
+
+      - name: Run the installer and expect a refusal
+        run: |
+          $installer = Get-ChildItem -LiteralPath installer -Filter '*.exe'
+          if (@($installer).Count -ne 1) {
+            Write-Output 'Expected exactly one installer file.'
+            exit 1
+          }
+          $log = Join-Path $env:RUNNER_TEMP 'installer-refusal.log'
+          $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$log")
+          $run = Start-Process -FilePath $installer.FullName -Wait -PassThru -ArgumentList $arguments
+          Write-Output "The installer ended with exit code $($run.ExitCode)."
+          # Inno Setup documents exit code 1 as "Setup failed to
+          # initialize", which is how it ends when the Windows version is
+          # too low. Nothing else is accepted.
+          if ($run.ExitCode -ne 1) {
+            Write-Output 'Expected exit code 1 (Setup failed to initialize).'
+            exit 1
+          }
+          # Nothing may be installed.
+          $programs = Join-Path $env:LOCALAPPDATA 'Programs'
+          if (Test-Path -Path (Join-Path $programs 'PC Health Check*')) {
+            Write-Output 'A program folder exists after the refusal.'
+            exit 1
+          }
+          # The sentence in the log is a second proof, not a requirement:
+          # the documentation does not say that Setup logs it.
+          $sentence = 'This program needs Windows 11.'
+          $found = $false
+          if (Test-Path -LiteralPath $log) {
+            $found = [bool](Select-String -LiteralPath $log -SimpleMatch -Pattern $sentence -Quiet)
+          }
+          if ($found) {
+            Write-Output 'The log holds the Windows 11 sentence.'
+          } else {
+            Write-Output '::warning::The log does not hold the Windows 11 sentence; the exit code and the empty program folder are the proof.'
+          }
