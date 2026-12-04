@@ -108,13 +108,21 @@ def test_one_fixed_per_user_folder_with_no_folder_page():
     assert directives["DisableProgramGroupPage"] == "yes"
 
 
+# Inno Setup 6.7.3 refuses both a Windows older than MinVersion and a
+# processor outside ArchitecturesAllowed with this one message
+# (InitializeSetup in Projects/Src/Setup.MainFunc.pas, tag is-6_7_3).
+REFUSAL_MESSAGE = "WindowsVersionNotSupported"
+
+
 def test_windows_11_only_with_a_plain_refusal():
     assert setup()["MinVersion"] == "10.0.22000"
     messages = section("Messages")
     assert len(messages) == 1
     name, _equals, sentence = messages[0].partition("=")
-    assert name == "WinVersionTooLowError"
-    assert "needs Windows 11" in sentence
+    assert name == REFUSAL_MESSAGE
+    assert sentence.startswith("This program needs Windows 11.")
+    # True for both refusals: an older Windows and another processor.
+    assert "older version of Windows" in sentence and "processor" in sentence
 
 
 def test_x64_compatible_and_64_bit_install_mode():

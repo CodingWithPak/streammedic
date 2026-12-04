@@ -78,7 +78,11 @@ SetupIconFile={#SetupIcon}
 WizardSmallImageFile={#WizardLogo}
 
 [Messages]
-WinVersionTooLowError=This program needs Windows 11. This PC runs an older version of Windows, so nothing was installed.
+; Inno Setup 6.7.3 shows this one message both when Windows is older than
+; MinVersion and when the processor is not in ArchitecturesAllowed
+; (InitializeSetup in Projects/Src/Setup.MainFunc.pas), so the sentence
+; covers both.
+WindowsVersionNotSupported=This program needs Windows 11. This PC runs an older version of Windows or has a processor it does not support, so nothing was installed.
 
 [Tasks]
 ; Checked by default: there is no "unchecked" flag.
