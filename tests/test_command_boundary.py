@@ -14,10 +14,10 @@ import os
 
 import pytest
 
-from pchealth import powershell
-from pchealth.collectors import crashes, devices, disk_memory, services
-from pchealth.rules import crashes as crash_rules
-from pchealth.textlimit import MAX_TEXT_CHARS
+from pakcheck import powershell
+from pakcheck.collectors import crashes, devices, disk_memory, services
+from pakcheck.rules import crashes as crash_rules
+from pakcheck.textlimit import MAX_TEXT_CHARS
 
 EXE = powershell.powershell_path()
 pytestmark = pytest.mark.skipif(

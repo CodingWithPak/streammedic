@@ -42,28 +42,28 @@ def test_the_program_is_windowed_one_folder_and_named(tmp_path):
 
 
 def test_the_name_comes_from_the_release_facts():
-    from pchealth import release_facts as source
+    from pakcheck import release_facts as source
 
     assert release_facts().display_name == source.DISPLAY_NAME
 
 
 def test_the_icon_is_the_projects_own_and_exists(tmp_path):
     icon = Path(option(args_for(tmp_path), "--icon"))
-    assert icon == ROOT / "src" / "pchealth" / "assets" / "pchealth.ico"
+    assert icon == ROOT / "src" / "pakcheck" / "assets" / "pakcheck.ico"
     assert icon.is_file()
 
 
 def test_the_icon_is_shipped_where_the_window_looks_for_it(tmp_path):
-    from pchealth.window import app
+    from pakcheck.window import app
 
     source, _semicolon, folder = option(
         args_for(tmp_path), "--add-data"
     ).partition(";")
     assert Path(source) == app.ICON_PATH
     # The window reads <package folder>/assets/<name>; inside the program
-    # the package folder is "pchealth", so the data goes to
-    # pchealth/assets.
-    assert Path(folder) == Path("pchealth") / app.ICON_PATH.parent.name
+    # the package folder is "pakcheck", so the data goes to
+    # pakcheck/assets.
+    assert Path(folder) == Path("pakcheck") / app.ICON_PATH.parent.name
 
 
 def test_outputs_go_where_they_are_asked_to(tmp_path):
@@ -83,7 +83,7 @@ def test_the_default_folders_are_ignored_by_git():
 
 def test_the_entry_point_runs_the_same_start_as_the_interpreter():
     text = (ROOT / bp.ENTRY).read_text(encoding="utf-8")
-    assert "from pchealth.__main__ import start" in text
+    assert "from pakcheck.__main__ import start" in text
     assert "sys.exit(start())" in text
 
 

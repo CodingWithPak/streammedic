@@ -9,10 +9,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
-from pchealth import scan
-from pchealth.model import Light, Severity
-from pchealth import model, verdict
-from pchealth.window import app, workingmark
+from pakcheck import scan
+from pakcheck.model import Light, Severity
+from pakcheck import model, verdict
+from pakcheck.window import app, workingmark
 
 
 @pytest.fixture

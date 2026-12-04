@@ -12,8 +12,8 @@ from builders import SERVICE_PROPS, service_failure
 from test_command_boundary import _events, ps_text, pytestmark  # noqa: F401
 from test_command_boundary import run_with
 
-from pchealth.collectors import services as collector
-from pchealth.textlimit import MAX_TEXT_CHARS
+from pakcheck.collectors import services as collector
+from pakcheck.textlimit import MAX_TEXT_CHARS
 
 NAMES = [
     "Example Service",

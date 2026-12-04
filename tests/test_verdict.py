@@ -3,9 +3,9 @@
 import pytest
 import windowhelpers as h
 
-from pchealth import scan
-from pchealth.model import Light, Report, Severity
-from pchealth import verdict
+from pakcheck import scan
+from pakcheck.model import Light, Report, Severity
+from pakcheck import verdict
 
 
 def report(*results):

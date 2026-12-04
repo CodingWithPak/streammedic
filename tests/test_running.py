@@ -24,8 +24,8 @@ from ctypes import wintypes
 
 import pytest
 
-from pchealth import __main__ as cli
-from pchealth import release_facts, running
+from pakcheck import __main__ as cli
+from pakcheck import release_facts, running
 from test_start_route import ROOT, clean_env
 
 SYNCHRONIZE = 0x00100000
@@ -39,7 +39,7 @@ NESTED_LIMIT = 120
 CHILD = """
 import sys
 sys.path.insert(0, sys.argv[1])
-from pchealth import __main__ as cli
+from pakcheck import __main__ as cli
 
 def wait_for_parent():
     print("running", flush=True)
@@ -49,7 +49,7 @@ def wait_for_parent():
 # Only the name differs from the real program: the real start path and the
 # real Windows call run, but the mutex is named for this test alone.
 import functools
-from pchealth import running
+from pakcheck import running
 
 running.mark_running = functools.partial(
     running.mark_running, name=sys.argv[2]
@@ -140,7 +140,7 @@ def hold_real_name_helper() -> subprocess.Popen:
     """A process that holds the real mutex name until its input closes."""
     code = (
         "import sys; sys.path.insert(0, sys.argv[1]); "
-        "from pchealth import running; "
+        "from pakcheck import running; "
         "assert running._create_mutex(sys.argv[2]); "
         "print('held', flush=True); sys.stdin.read()"
     )

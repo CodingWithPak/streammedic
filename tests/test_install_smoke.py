@@ -15,8 +15,8 @@ import pytest
 from builders import ok
 
 import install_smoke as smoke
-from pchealth import __main__ as entry
-from pchealth import release_facts, scan
+from pakcheck import __main__ as entry
+from pakcheck import release_facts, scan
 from test_start_route import ROOT
 
 FACTS = smoke.read_facts()

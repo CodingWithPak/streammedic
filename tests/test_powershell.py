@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from pchealth import powershell
-from pchealth.powershell import ProcessOutput
+from pakcheck import powershell
+from pakcheck.powershell import ProcessOutput
 
 # A made-up system folder on the local C: drive, joined from pieces.
 FAKE_SYSTEM = os.path.join("C:" + os.sep, "Example", "Windows", "System32")

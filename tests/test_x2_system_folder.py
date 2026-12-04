@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from identities import unc, win
 
-from pchealth import powershell
+from pakcheck import powershell
 
 API_FOLDER = win("C:", "Example", "Windows", "System32")
 

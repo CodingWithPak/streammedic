@@ -14,9 +14,9 @@ import dataclasses
 import builders as b
 import pytest
 
-from pchealth.model import Report
-from pchealth.rules import crashes, devices, disk_memory, services
-from pchealth.window.findings import CheckList
+from pakcheck.model import Report
+from pakcheck.rules import crashes, devices, disk_memory, services
+from pakcheck.window.findings import CheckList
 
 
 def crashes_of(*names, blue=False):

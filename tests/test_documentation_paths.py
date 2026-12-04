@@ -110,7 +110,7 @@ def path_problems(text: str, root: Path) -> list[str]:
 
 
 def _whole_span_problems(span: str, root: Path, top: set[str]) -> list[str]:
-    """A folder named alone, such as ``src/pchealth/assets``."""
+    """A folder named alone, such as ``src/pakcheck/assets``."""
     path = span.strip().replace("\\", "/").removeprefix("./")
     first = path.split("/")[0]
     if " " in path or "/" not in path or first not in top:

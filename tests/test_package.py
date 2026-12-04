@@ -1,7 +1,7 @@
 """The package imports."""
 
-import pchealth
+import pakcheck
 
 
 def test_package_has_a_docstring():
-    assert pchealth.__doc__
+    assert pakcheck.__doc__

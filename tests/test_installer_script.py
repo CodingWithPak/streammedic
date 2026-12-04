@@ -7,7 +7,7 @@ tests point at that line so a change to it fails here, not in Sandbox.
 import re
 
 import build_installer as bi
-from pchealth import release_facts
+from pakcheck import release_facts
 from test_start_route import ROOT
 
 SCRIPT = ROOT / "packaging" / "installer.iss"

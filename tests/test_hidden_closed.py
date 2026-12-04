@@ -24,9 +24,9 @@ from builders import app_crash, app_hang, crash_event, device, disk, ok
 from builders import service_failure
 from builders import stamp, volume
 
-from pchealth import devicemaker, programkind, scan, servicenames
-from pchealth.model import ShownReport
-from pchealth.rules import crashes, devices, disk_memory, services
+from pakcheck import devicemaker, programkind, scan, servicenames
+from pakcheck.model import ShownReport
+from pakcheck.rules import crashes, devices, disk_memory, services
 
 BACK = chr(92)
 CASES = 400

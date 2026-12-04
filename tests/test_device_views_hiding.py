@@ -21,8 +21,8 @@ from builders import device, ok
 
 from PySide6.QtWidgets import QLabel, QWidget
 
-from pchealth import scan, textview
-from pchealth.window import app
+from pakcheck import scan, textview
+from pakcheck.window import app
 
 NAME = "Robin's Headphones"
 

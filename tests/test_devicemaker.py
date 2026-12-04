@@ -2,7 +2,7 @@
 
 import pytest
 
-from pchealth import devicemaker
+from pakcheck import devicemaker
 
 
 @pytest.mark.parametrize(

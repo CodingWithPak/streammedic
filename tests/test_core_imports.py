@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-SOURCE = Path(__file__).resolve().parent.parent / "src" / "pchealth"
+SOURCE = Path(__file__).resolve().parent.parent / "src" / "pakcheck"
 
 
 def _imports(path: Path):
@@ -39,7 +39,7 @@ def test_no_import_of_the_verdict(relative):
     found = [
         line
         for line, module, _ in _imports(SOURCE / relative)
-        if module == "pchealth.verdict"
+        if module == "pakcheck.verdict"
     ]
     assert found == []
 
@@ -55,6 +55,6 @@ def test_number_words_import_no_other_module_of_the_tool():
     found = [
         module
         for _, module, _ in _imports(SOURCE / "numberwords.py")
-        if module.startswith("pchealth")
+        if module.startswith("pakcheck")
     ]
     assert found == []

@@ -11,11 +11,11 @@ from builders import app_crash, device, disk, ok, service_failure, volume
 from identities import win
 from PySide6.QtWidgets import QLabel
 
-from pchealth import __main__, scan, textview
-from pchealth.model import NotSafeError
-from pchealth.powershell import could_not_check
-from pchealth.rules import crashes, disk_memory, services
-from pchealth.window import app
+from pakcheck import __main__, scan, textview
+from pakcheck.model import NotSafeError
+from pakcheck.powershell import could_not_check
+from pakcheck.rules import crashes, disk_memory, services
+from pakcheck.window import app
 
 
 def finished_of(**records):

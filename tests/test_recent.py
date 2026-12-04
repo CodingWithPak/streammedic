@@ -12,9 +12,9 @@ from datetime import datetime, timedelta, timezone
 
 import windowhelpers as h
 
-from pchealth import scan, textview, verdict
-from pchealth.lookback import RECENT_DAYS
-from pchealth.model import Light, Severity
+from pakcheck import scan, textview, verdict
+from pakcheck.lookback import RECENT_DAYS
+from pakcheck.model import Light, Severity
 
 TAKEN = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
 

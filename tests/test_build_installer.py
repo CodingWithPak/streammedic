@@ -11,7 +11,7 @@ import pytest
 
 import build_installer as bi
 import build_program as bp
-from pchealth import release_facts
+from pakcheck import release_facts
 from test_start_route import ROOT
 
 # An invented tool folder: built from pieces, so no real one is named.
@@ -40,7 +40,7 @@ def test_the_installer_facts_come_from_the_one_definition():
 def test_every_fact_and_the_source_folder_is_a_definition(tmp_path):
     read = facts()
     source = tmp_path / "program"
-    assets = ROOT / "src" / "pchealth" / "assets"
+    assets = ROOT / "src" / "pakcheck" / "assets"
     assert bi.definitions(read, ROOT, source) == [
         f"/DReleaseVersion={read.release.version}",
         f"/DDisplayName={read.release.display_name}",
@@ -48,14 +48,14 @@ def test_every_fact_and_the_source_folder_is_a_definition(tmp_path):
         f"/DInstallerId={read.installer_id}",
         f"/DMutexName={read.mutex_name}",
         f"/DSourceFolder={source}",
-        f"/DSetupIcon={assets / 'pchealth.ico'}",
+        f"/DSetupIcon={assets / 'pakcheck.ico'}",
         f"/DWizardLogo={assets / 'logo-256.png'}",
     ]
 
 
 def test_the_logo_files_are_the_programs_own_and_exist():
-    from pchealth.assets import logo
-    from pchealth.window import app
+    from pakcheck.assets import logo
+    from pakcheck.window import app
 
     assert ROOT / bi.SETUP_ICON == app.ICON_PATH
     assert ROOT / bi.WIZARD_LOGO == logo.PREVIEW_PATH

@@ -5,8 +5,8 @@ import test_scan
 from builders import device, ok, service_failure
 
 
-from pchealth import scan
-from pchealth.model import Light, Report
+from pakcheck import scan
+from pakcheck.model import Light, Report
 
 
 def test_scan_pc_asks_windows_once():

@@ -6,9 +6,9 @@ import time
 from builders import ok
 from identities import HOME, win
 
-from pchealth import scan
-from pchealth.model import CheckResult, Finding, Severity
-from pchealth.window import app
+from pakcheck import scan
+from pakcheck.model import CheckResult, Finding, Severity
+from pakcheck.window import app
 from PySide6.QtWidgets import QAbstractButton, QLabel
 
 

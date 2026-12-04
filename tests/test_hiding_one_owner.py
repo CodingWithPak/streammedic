@@ -17,9 +17,9 @@ import pytest
 import test_scan
 from builders import device, ok
 
-from pchealth import scan, textview
-from pchealth.model import Report
-from pchealth.window.findings import CheckList
+from pakcheck import scan, textview
+from pakcheck.model import Report
+from pakcheck.window.findings import CheckList
 
 NAME = "Robin's Headphones"
 

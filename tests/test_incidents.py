@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from pchealth.rules.incidents import incidents
+from pakcheck.rules.incidents import incidents
 
 START = datetime(2026, 11, 5, 9, 0)
 

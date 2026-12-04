@@ -11,13 +11,13 @@ import test_views_agree as views
 from builders import all_texts
 from identities import HOME, SAM_VALUES
 
-from pchealth import scan
+from pakcheck import scan
 from tools import make_readme_screenshot as picture
 
 SCRIPT = Path(picture.__file__)
 # Words whose use would mean the script asks Windows for anything.
 SCANNING_NAMES = {"collect_all", "scan_pc", "run", "collectors"}
-SCANNING_MODULES = {"subprocess", "pchealth.collectors", "pchealth.children"}
+SCANNING_MODULES = {"subprocess", "pakcheck.collectors", "pakcheck.children"}
 
 
 def _this_pc() -> list[str]:

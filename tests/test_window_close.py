@@ -8,8 +8,8 @@ import time
 import pytest
 import windowhelpers as h
 from builders import ok
-from pchealth import children, scan
-from pchealth.window import app, workingmark
+from pakcheck import children, scan
+from pakcheck.window import app, workingmark
 
 from test_powershell_cancel import SLEEPER, SLOW_START, slow_children
 from test_start_route import ROOT, clean_env
@@ -100,7 +100,7 @@ CHILD = """
 import os, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QTimer
-from pchealth.window import app
+from pakcheck.window import app
 
 def slow(cancel):
     cancel.wait(30)
@@ -159,9 +159,9 @@ SLOW_CHILD = """
 import os, subprocess, sys, threading, time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QTimer
-from pchealth import scan
-from pchealth.powershell import PsResult
-from pchealth.window import app
+from pakcheck import scan
+from pakcheck.powershell import PsResult
+from pakcheck.window import app
 
 marker = sys.argv[1]
 real = subprocess.Popen

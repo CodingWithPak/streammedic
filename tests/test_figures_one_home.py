@@ -1,4 +1,4 @@
-"""Only ``pchealth.figures`` rounds a figure for display.
+"""Only ``pakcheck.figures`` rounds a figure for display.
 
 A rule or a view that rounds or formats a number by itself (``round``,
 a float format such as ``:.1f`` or ``:g``, true division, ``Decimal``)
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-SOURCE = Path(__file__).resolve().parent.parent / "src" / "pchealth"
+SOURCE = Path(__file__).resolve().parent.parent / "src" / "pakcheck"
 HOME = SOURCE / "figures.py"
 # Modules that draw shapes or build paths and never show a figure; their
 # arithmetic is pixels, angles and folders, so they are left out.

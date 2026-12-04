@@ -2,8 +2,8 @@
 
 import pytest
 
-from pchealth import programkind
-from pchealth.programkind import Kind, kind_of
+from pakcheck import programkind
+from pakcheck.programkind import Kind, kind_of
 
 
 @pytest.mark.parametrize(

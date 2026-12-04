@@ -14,7 +14,7 @@ import inspect
 
 import pytest
 
-from pchealth import programkind, servicenames
+from pakcheck import programkind, servicenames
 
 SERVICE = "ActiveX Installer (AxInstSV)"
 PROGRAM = "audiodg.exe"
@@ -81,7 +81,7 @@ def test_the_list_spelling_comes_back_whatever_the_case():
 
 
 def test_the_one_function_itself():
-    from pchealth import listmatch
+    from pakcheck import listmatch
 
     assert listmatch.ascii_lower("AbC") == "abc"
     assert listmatch.ascii_lower("") == ""
@@ -117,7 +117,7 @@ def _rule_uses(module) -> list[tuple[str, str]]:
 
 
 def test_listmatch_imports_nothing_from_the_program():
-    from pchealth import listmatch
+    from pakcheck import listmatch
 
     tree = ast.parse(inspect.getsource(listmatch))
     for node in ast.walk(tree):
@@ -134,7 +134,7 @@ def test_list_modules_keep_no_copy_of_the_rule():
 
 
 def test_a_non_ascii_listed_name_is_refused_when_the_table_is_built():
-    from pchealth import listmatch
+    from pakcheck import listmatch
 
     with pytest.raises(ValueError):
         listmatch.lower_table(["ok", "n" + LOOK_ALIKE_A])

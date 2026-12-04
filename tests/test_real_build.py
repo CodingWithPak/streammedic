@@ -21,8 +21,8 @@ import pytest
 
 import build_program as bp
 from buildtools import homescan, notices, qtslim
-from pchealth import release_facts
-from pchealth.__main__ import NO_OUTPUT_EXIT
+from pakcheck import release_facts
+from pakcheck.__main__ import NO_OUTPUT_EXIT
 from test_running import mutex_exists
 from test_start_route import ROOT, clean_env
 

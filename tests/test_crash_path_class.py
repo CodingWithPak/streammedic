@@ -22,10 +22,10 @@ from identities import unc, win
 from test_command_boundary import pytestmark  # noqa: F401
 from test_command_boundary import app_event, app_events, run_with
 
-from pchealth import powershell
-from pchealth.collectors import crashes as collector
-from pchealth.rules import crashes as rules
-from pchealth.textlimit import MAX_TEXT_CHARS
+from pakcheck import powershell
+from pakcheck.collectors import crashes as collector
+from pakcheck.rules import crashes as rules
+from pakcheck.textlimit import MAX_TEXT_CHARS
 
 CRASHES_OF_A = 3
 FREEZES_OF_B = 2

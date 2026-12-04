@@ -10,9 +10,9 @@ from builders import (
     ok,
 )
 
-from pchealth.model import Severity, Status
-from pchealth.powershell import could_not_check
-from pchealth.rules import crashes
+from pakcheck.model import Severity, Status
+from pakcheck.powershell import could_not_check
+from pakcheck.rules import crashes
 
 
 def evaluate(collected):

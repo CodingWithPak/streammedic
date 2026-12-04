@@ -22,9 +22,9 @@ def clean_env():
 
 
 def start_documented_way(*args):
-    """Run ``python -m pchealth`` as the README says, from the root."""
+    """Run ``python -m pakcheck`` as the README says, from the root."""
     return subprocess.run(
-        [sys.executable, "-I", "-m", "pchealth", *args],
+        [sys.executable, "-I", "-m", "pakcheck", *args],
         cwd=ROOT,
         env=clean_env(),
         capture_output=True,
@@ -45,7 +45,7 @@ def test_the_interpreter_finds_the_installed_package_not_src():
             sys.executable,
             "-I",
             "-c",
-            "import pchealth;print(pchealth.__file__)",
+            "import pakcheck;print(pakcheck.__file__)",
         ],
         cwd=ROOT,
         env=clean_env(),

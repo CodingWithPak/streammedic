@@ -12,12 +12,12 @@ from test_command_boundary import (
     run_with,
 )
 
-from pchealth import textview
-from pchealth.collectors import crashes as crash_collector
-from pchealth.collectors import services as service_collector
-from pchealth.model import Note, Report, ToolNote
-from pchealth.rules import crashes, services
-from pchealth.textlimit import MAX_TEXT_CHARS
+from pakcheck import textview
+from pakcheck.collectors import crashes as crash_collector
+from pakcheck.collectors import services as service_collector
+from pakcheck.model import Note, Report, ToolNote
+from pakcheck.rules import crashes, services
+from pakcheck.textlimit import MAX_TEXT_CHARS
 
 INVENTED = "Marlow Bridge"
 

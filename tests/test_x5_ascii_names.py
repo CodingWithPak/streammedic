@@ -6,7 +6,7 @@ import itertools
 
 from builders import app_crash, ok
 
-from pchealth.rules import crashes
+from pakcheck.rules import crashes
 
 KELVIN = "K"
 ASCII_NAME = "taskhostw.exe"

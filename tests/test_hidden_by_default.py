@@ -6,9 +6,9 @@ import inspect
 
 from builders import ok, service_failure
 
-from pchealth import scan, textview
-from pchealth.model import CheckResult, Report
-from pchealth.rules import services
+from pakcheck import scan, textview
+from pakcheck.model import CheckResult, Report
+from pakcheck.rules import services
 
 INVENTED = "Tamsin Courier"
 

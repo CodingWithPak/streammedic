@@ -8,7 +8,7 @@ there.
 import pytest
 import windowhelpers as h
 
-from pchealth.window import app, theme
+from pakcheck.window import app, theme
 
 
 @pytest.fixture

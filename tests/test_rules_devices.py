@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, device, ok
 
-from pchealth.model import Severity, Status
-from pchealth.powershell import could_not_check
-from pchealth.rules import devices
+from pakcheck.model import Severity, Status
+from pakcheck.powershell import could_not_check
+from pakcheck.rules import devices
 
 
 def shown(collected):
@@ -269,7 +269,7 @@ def test_no_status_and_no_code_says_nothing():
 
 
 def safe(*records):
-    from pchealth import devicekind
+    from pakcheck import devicekind
 
     return devices.evaluate(devicekind.generalize(ok(list(records))))
 

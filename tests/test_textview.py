@@ -5,8 +5,8 @@ import re
 
 from identities import win
 
-from pchealth import textview, verdict
-from pchealth.model import (
+from pakcheck import textview, verdict
+from pakcheck.model import (
     HIDDEN_REASON,
     CheckResult,
     Finding,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from builders import ok, volume
 
-from pchealth.rules import disk_memory
+from pakcheck.rules import disk_memory
 
 
 def test_x6_an_invalid_letter_is_called_a_drive():

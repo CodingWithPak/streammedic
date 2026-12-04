@@ -15,8 +15,8 @@ import textwrap
 
 import pytest
 
-from pchealth import __main__ as entry
-from pchealth import containment, running
+from pakcheck import __main__ as entry
+from pakcheck import containment, running
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows only")
 
@@ -32,7 +32,7 @@ WAIT_OBJECT_0 = 0
 # its input, then exit without waiting for the child.
 PARENT = textwrap.dedent("""
     import subprocess, sys
-    from pchealth import containment
+    from pakcheck import containment
     tie = sys.argv[1] == "tie"
     tied = containment.tie_children_to_this_process() if tie else False
     short = subprocess.run([sys.executable, "-I", "-c", "print('ok')"],

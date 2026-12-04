@@ -3,8 +3,8 @@
 import struct
 
 import pytest
-from pchealth.assets import logo
-from pchealth.window import theme
+from pakcheck.assets import logo
+from pakcheck.window import theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage
 

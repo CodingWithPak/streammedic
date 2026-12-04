@@ -20,9 +20,9 @@ import test_scan
 import test_views_agree as views
 from builders import memory, ok, volume
 
-from pchealth import figures, scan
-from pchealth.model import Severity
-from pchealth.rules import disk_memory
+from pakcheck import figures, scan
+from pakcheck.model import Severity
+from pakcheck.rules import disk_memory
 
 GIB = 1024**3
 TENTH = Decimal("0.1")

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from pchealth.model import (
+from pakcheck.model import (
     CheckResult,
     Finding,
     Light,
@@ -132,7 +132,7 @@ def test_report_findings_run_worst_first_across_checks():
 
 
 def test_the_unread_space_note_takes_one_checked_drive_letter():
-    from pchealth.model import Note, NotSafeError, ToolNote
+    from pakcheck.model import Note, NotSafeError, ToolNote
 
     assert ToolNote(Note.SPACE_UNREAD, drive="D") == (
         "The free space of drive D: could not be read."

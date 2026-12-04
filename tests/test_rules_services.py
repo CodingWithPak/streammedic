@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, ok, service_failure, stamp
 
-from pchealth.model import Severity, Status
-from pchealth.powershell import could_not_check
-from pchealth.rules import services
+from pakcheck.model import Severity, Status
+from pakcheck.powershell import could_not_check
+from pakcheck.rules import services
 
 
 def evaluate(collected):

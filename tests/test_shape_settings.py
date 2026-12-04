@@ -1,6 +1,6 @@
 """The shape test's settings keep up with the code (ticket 34).
 
-Every module under ``src/pchealth`` is named exactly once: as core or
+Every module under ``src/pakcheck`` is named exactly once: as core or
 view in ``shape_test.py``, or in ``NEITHER`` below with the reason it is
 neither. A new module that is in none of the three lists fails, so a
 new view cannot slip past rules 1 and 3. The theme, left out of the
@@ -15,18 +15,18 @@ from pathlib import Path
 import shape_test
 
 SOURCE = Path(__file__).resolve().parent.parent / "src"
-WINDOW = SOURCE / "pchealth" / "window"
+WINDOW = SOURCE / "pakcheck" / "window"
 
 # Modules that are neither core nor view. A package's ``__init__`` is
 # written as ``package.__init__``; any other name covers its submodules.
 NEITHER = {
-    "pchealth.__init__": "The package file: its docstring only.",
-    "pchealth.window.__init__": "The window package file: its docstring only.",
-    "pchealth.window.theme": (
+    "pakcheck.__init__": "The package file: its docstring only.",
+    "pakcheck.window.__init__": "The window package file: its docstring only.",
+    "pakcheck.window.theme": (
         "Colours, sizes, face names and the Qt style sheet; no words a "
         "user reads (held by the theme test below)."
     ),
-    "pchealth.assets": (
+    "pakcheck.assets": (
         "A developer's tool that redraws the logo files; not part of "
         "what the program shows."
     ),
@@ -36,10 +36,10 @@ THEME_TEXTS = {"STYLE", "TITLE_FACES", "HEADING_FACES", "BODY_FACES"}
 
 
 def _module_names() -> list[str]:
-    """Every module under src/pchealth, a package file as pkg.__init__."""
+    """Every module under src/pakcheck, a package file as pkg.__init__."""
     return sorted(
         ".".join(path.relative_to(SOURCE).with_suffix("").parts)
-        for path in (SOURCE / "pchealth").rglob("*.py")
+        for path in (SOURCE / "pakcheck").rglob("*.py")
         if "__pycache__" not in path.parts
     )
 

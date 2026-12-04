@@ -33,54 +33,54 @@ SOURCE_ROOT = "../src"
 # Dotted names of the modules or packages that decide. Example:
 # ("myapp.rules", "myapp.model").
 CORE = (
-    "pchealth.children",
-    "pchealth.collectors",
-    "pchealth.containment",
-    "pchealth.devicekind",
-    "pchealth.devicemaker",
-    "pchealth.devicetext",
-    "pchealth.figures",
-    "pchealth.listing",
-    "pchealth.listmatch",
-    "pchealth.lookback",
-    "pchealth.messages",
-    "pchealth.model",
-    "pchealth.numberwords",
-    "pchealth.powershell",
-    "pchealth.programkind",
-    "pchealth.release_facts",
-    "pchealth.rules",
-    "pchealth.running",
-    "pchealth.scan",
-    "pchealth.servicenames",
-    "pchealth.textlimit",
-    "pchealth.verdict",
+    "pakcheck.children",
+    "pakcheck.collectors",
+    "pakcheck.containment",
+    "pakcheck.devicekind",
+    "pakcheck.devicemaker",
+    "pakcheck.devicetext",
+    "pakcheck.figures",
+    "pakcheck.listing",
+    "pakcheck.listmatch",
+    "pakcheck.lookback",
+    "pakcheck.messages",
+    "pakcheck.model",
+    "pakcheck.numberwords",
+    "pakcheck.powershell",
+    "pakcheck.programkind",
+    "pakcheck.release_facts",
+    "pakcheck.rules",
+    "pakcheck.running",
+    "pakcheck.scan",
+    "pakcheck.servicenames",
+    "pakcheck.textlimit",
+    "pakcheck.verdict",
 )
 # Dotted names of the modules or packages that show. Example:
 # ("myapp.window", "myapp.textview").
 # The window is named module by module so its theme can be left out: the
 # theme holds colours, sizes, face names and the Qt style sheet, none of
 # them words a user reads. tests/test_shape_settings.py fails when a
-# module under src/pchealth is in none of CORE, VIEWS or its own list of
+# module under src/pakcheck is in none of CORE, VIEWS or its own list of
 # modules that are neither.
 VIEWS = (
-    "pchealth.__main__",
-    "pchealth.textview",
-    "pchealth.window.app",
-    "pchealth.window.findings",
-    "pchealth.window.switch",
-    "pchealth.window.verdictlight",
-    "pchealth.window.worker",
-    "pchealth.window.workingmark",
+    "pakcheck.__main__",
+    "pakcheck.textview",
+    "pakcheck.window.app",
+    "pakcheck.window.findings",
+    "pakcheck.window.switch",
+    "pakcheck.window.verdictlight",
+    "pakcheck.window.worker",
+    "pakcheck.window.workingmark",
 )
 # Top-level names a core module may never import. Example: ("tkinter",).
-# A name covers its submodules, so "pchealth.window" also keeps the theme
+# A name covers its submodules, so "pakcheck.window" also keeps the theme
 # and the window package itself out of the core.
 FORBIDDEN_IN_CORE = (
     "PySide6",
-    "pchealth.__main__",
-    "pchealth.textview",
-    "pchealth.window",
+    "pakcheck.__main__",
+    "pakcheck.textview",
+    "pakcheck.window",
 )
 # The least number of words that makes a string a sentence.
 MIN_WORDS = 4

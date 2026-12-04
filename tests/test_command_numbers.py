@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from pchealth import collectors, rules
-from pchealth.collectors import crashes, services
+from pakcheck import collectors, rules
+from pakcheck.collectors import crashes, services
 
 # An ``Id`` key with a list of event numbers, as in a filter hash table.
 # PowerShell ignores case in the key and allows white space around the
@@ -75,7 +75,7 @@ def test_a_filter_is_found_however_it_is_spaced_or_cased(spelling, numbers):
 def test_a_command_spelled_with_spaces_is_still_compared():
     # A scratch copy of a real command with the filter written
     # ``Id = 2004``: it is still found, and a wrong number still fails.
-    from pchealth.collectors import disk_memory
+    from pakcheck.collectors import disk_memory
 
     spaced = disk_memory.COMMAND.replace("Id=2004", "Id = 2004")
     assert spaced != disk_memory.COMMAND
@@ -90,7 +90,7 @@ def test_a_command_spelled_with_spaces_is_still_compared():
 def test_a_quoted_key_with_a_wrong_number_is_still_caught(quote):
     # A scratch copy of a real command with the key quoted and the
     # number changed: it is still found, and the mismatch is seen.
-    from pchealth.collectors import disk_memory
+    from pakcheck.collectors import disk_memory
 
     quoted = disk_memory.COMMAND.replace("Id=2004", f"{quote}Id{quote}=2005")
     assert quoted != disk_memory.COMMAND
@@ -143,8 +143,8 @@ def test_the_crashes_command_reads_each_path_from_its_known_position():
 
 
 def test_the_rules_hold_no_second_copy_of_a_collector_number():
-    from pchealth.rules import crashes as crash_rules
-    from pchealth.rules import services as service_rules
+    from pakcheck.rules import crashes as crash_rules
+    from pakcheck.rules import services as service_rules
 
     assert service_rules.NAME_POSITION is services.NAME_POSITION
     assert service_rules.START_TIMEOUT_EVENT == services.START_TIMEOUT_EVENT

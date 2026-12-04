@@ -12,10 +12,10 @@ from __future__ import annotations
 import windowhelpers as h
 from PySide6.QtWidgets import QLabel
 
-from pchealth import listing, textview
-from pchealth.model import Report, Severity
-from pchealth.rules import crashes, devices, disk_memory, services
-from pchealth.window.findings import CheckList
+from pakcheck import listing, textview
+from pakcheck.model import Report, Severity
+from pakcheck.rules import crashes, devices, disk_memory, services
+from pakcheck.window.findings import CheckList
 
 
 def every_severity() -> Report:

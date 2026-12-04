@@ -3,9 +3,9 @@
 import pytest
 from builders import all_texts, disk, low_memory, memory, ok, volume
 
-from pchealth.model import Severity, Status
-from pchealth.powershell import could_not_check
-from pchealth.rules import disk_memory
+from pakcheck.model import Severity, Status
+from pakcheck.powershell import could_not_check
+from pakcheck.rules import disk_memory
 
 
 def evaluate(collected):
