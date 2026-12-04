@@ -1,9 +1,10 @@
-r"""Make the README picture from invented records.
+r"""Make the README pictures of the window from invented records.
 
 The records below belong to a made-up home PC. They go through the
-program's real rules and its real window, with "Hide personal details"
-off, and the window is grabbed to ``docs/screenshot.png``. Nothing is
-scanned: no PowerShell is started and nothing is read from this PC.
+program's real rules and its real window, and the window is grabbed
+twice into ``docs/images``: once with "Hide personal details" on (how
+the window opens) and once with it off. Nothing is scanned: no
+PowerShell is started and nothing is read from this PC.
 
 Run it again whenever the window changes:
 
@@ -21,9 +22,14 @@ from pathlib import Path
 from pchealth import scan
 from pchealth.powershell import PsResult
 
-OUTPUT = Path(__file__).resolve().parent.parent / "docs" / "screenshot.png"
-PICTURE_SIZE = (900, 960)
-OPEN_FINDING = "Northwind Sync Service"
+IMAGES = Path(__file__).resolve().parent.parent / "docs" / "images"
+# File name, whether "Hide personal details" is on in that picture, and
+# part of the title of the one finding that is open in it.
+PICTURES = (
+    ("window-hidden.png", True, "Drive C: is almost full"),
+    ("window-names-shown.png", False, "Northwind Sync Service"),
+)
+PICTURE_SIZE = (900, 1100)
 SETTLE_SECONDS = 5.0
 
 CRASHING_PROGRAM = "garage-racer.exe"
@@ -155,7 +161,7 @@ def _open_finding(window, title_part: str) -> None:
             row.set_open(True)
 
 
-def _shown_window(finished: scan.Scan):
+def _shown_window(finished: scan.Scan, hidden: bool, open_title: str):
     from pchealth.window import app
 
     qapp = app.make_application(["make_readme_screenshot"])
@@ -164,8 +170,8 @@ def _shown_window(finished: scan.Scan):
     window.show()
     window.start_scan()
     _wait(qapp, lambda: not window.is_scanning())
-    window.switch.setChecked(False)
-    _open_finding(window, OPEN_FINDING)
+    window.switch.setChecked(hidden)
+    _open_finding(window, open_title)
     _wait(qapp, lambda: False, seconds=0.5)
     return qapp, window
 
@@ -177,15 +183,23 @@ def _wait(qapp, condition, seconds: float = SETTLE_SECONDS) -> None:
         time.sleep(0.005)
 
 
-def main() -> int:
-    _use_windows_fonts()
-    qapp, window = _shown_window(invented_scan())
-    OUTPUT.parent.mkdir(exist_ok=True)
-    saved = window.grab().save(str(OUTPUT), "PNG")
+def _grab(hidden: bool, open_title: str, target: Path) -> bool:
+    qapp, window = _shown_window(invented_scan(), hidden, open_title)
+    saved = window.grab().save(str(target), "PNG")
     window.close()
     qapp.processEvents()
-    print(f"Wrote {OUTPUT}" if saved else "Could not write the picture")
-    return 0 if saved else 1
+    return saved
+
+
+def main() -> int:
+    _use_windows_fonts()
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    failed = False
+    for name, hidden, open_title in PICTURES:
+        saved = _grab(hidden, open_title, IMAGES / name)
+        print(f"Wrote {IMAGES / name}" if saved else f"Could not write {name}")
+        failed = failed or not saved
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

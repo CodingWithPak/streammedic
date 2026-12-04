@@ -1,18 +1,84 @@
 # To do
 
-Where the project stands and what is left, so work can be picked up later. Newest state
-first. Each item says why it is open.
+Where the project stands and what is left, so work can be picked up later. Each item says
+why it is open.
 
 ## State
 
-- The tool works: four checks, a window, a text mode and a built program
-  (`build_program.py`).
-- With "Hide personal details" on, every text is built from the tool's own sentences,
-  fixed lists, and numbers and dates it formats. The choice is set in one place
+- The first release is built and checked, and is not published. It is a Windows installer
+  (`PC-Health-Check-Setup-<version>.exe`, about 22 MB; about 69 MB installed) for Windows 11,
+  64-bit. It installs for the current user, needs no administrator rights, and is not
+  signed.
+- The tool has four checks, a window, a text mode, a program folder (`build_program.py`)
+  and the installer (`build_installer.py`). The version is typed in `pyproject.toml` only.
+- With "Hide personal details" on, every text is built from the tool's own sentences, fixed
+  lists, and numbers and dates it formats. The choice is set in one place
   (`scan.build_report`) and kept on the report.
 - `python -m pytest` passes; `flake8` and `black` are clean.
-- The code was reviewed by a model from another vendor in fifteen rounds. No finding ranked
-  "should" or above is open. The follow-ups of the earlier rounds are done.
+- Checked in Windows Sandbox on 2026-12-03, on the release candidate: install, a full scan,
+  close, and uninstall. The installer and the uninstaller refuse to continue while the
+  program is open. Uninstalling removes the program folder, both shortcuts and the entry in
+  "Installed apps", and nothing named for the program remains under the user's `AppData`
+  folder. No network connection was opened by the installer, the program or its child
+  processes (sampled once a second).
+- The code was reviewed by a model from another vendor in fifteen rounds before the
+  release work. No finding ranked "should" or above is open.
+- The README, with pictures, is written for people who are not developers. A test fails
+  when the README or a file under `docs/` names a file that does not exist, or a picture
+  that is missing.
+
+## Before the first public release
+
+- **Push the repository** to `github.com/CodingWithPak/pc-health-check`. The links to its
+  Releases page, and the clone command in the README, cannot be tested until it exists.
+- **The workflows have not run on GitHub.** `.github/workflows` holds the checks and the
+  release workflow; both were written and tested as files only.
+- **The release process is in [docs/RELEASING.md](docs/RELEASING.md).** The workflow makes
+  a draft and stops; publishing is a button the owner presses.
+
+## Not yet verified
+
+The program has run on one real PC and in Windows Sandbox. That leaves unknown:
+
+- **A second real PC**, and a clean machine with no Python installed other than Sandbox.
+- **A standard (non-administrator) Windows account.** The checks have always been run
+  without elevation on the one real PC, and Sandbox's account is an administrator.
+- **A PC with Smart App Control turned on.** Windows blocks an unsigned installer there
+  with no way past; the README says so, and this has not been seen on a PC.
+- **The browser's own download warning** ("Keep"). It was not tried; the README describes it
+  in one sentence and has no picture.
+- **An older Windows.** The installer is set to stop with a message on anything older than
+  Windows 11; that stop has not been tried.
+- **How antivirus programs react** to the unsigned installer on a PC that has never seen it.
+- `Manufacturer` strings from other machines against the maker list.
+- A domain-joined PC.
+- A real "access denied" or missing event log (covered by stubs run through real PowerShell
+  only).
+- A PC where the tool's process is already inside a job object that forbids nesting.
+- A device that really reports a problem code, seen in the window (covered by stubs and by
+  the real command on absent devices).
+
+## Signing: a decision for later
+
+The installer is not signed, so Windows shows "Windows protected your PC" with "Unknown
+publisher", and Smart App Control blocks it outright. Signing is not part of the first release. What is
+known, from a web search on 2026-12-03 that was not confirmed at a primary source for every
+point:
+
+- A certificate issued to a person puts that person's legal name in the signature as the
+  publisher. Microsoft's Artifact Signing (about $10 a month, open to individuals in the
+  United States) and Certum's open-source certificate both do this, and Microsoft does not
+  allow a custom name.
+- SignPath Foundation signs open-source projects free, under its own name. It asks for an
+  OSI-approved licence, a project that is already released, a build on GitHub Actions from
+  the public repository, a code signing policy page and a manual approval of each release.
+  How long approval takes is not known.
+- The Microsoft Store avoids the warnings but needs a Store package.
+- No route gives instant reputation. A signature removes "unsigned means blocked" under
+  Smart App Control; the SmartScreen warning fades only as a file is downloaded by many
+  people.
+- The release design (public repository, build on GitHub Actions, draft release) already
+  matches what SignPath asks for, so releasing unsigned and then applying is a path.
 
 ## Known limits (by design)
 
@@ -30,41 +96,12 @@ first. Each item says why it is open.
 - **The date of an unexpected shutdown** is the date Windows recorded it, which is the next
   start; the line says "recorded on".
 - **The promise about hiding** is kept at the program's two entry points, the window and
-  text mode (stated in the README). Code that rebuilds a report from findings already
+  text mode (stated in [docs/PRIVACY.md](docs/PRIVACY.md)). Code that rebuilds a report from findings already
   converted with names can still print them.
 
 ## Declined
 
 - **A service whose display name is only digits.**
-
-## Before this goes public
-
-The steps of a release (the checks, the review, who decides) are kept with the project's
-working notes, outside the repository. What a reader of the code needs to know:
-
-- **It has run on one PC only.** See "Not yet verified". If it is published before a second
-  machine is found, the README has to say so plainly, near the top.
-- **The built program is unsigned** and about 120 MB. Antivirus software or Windows
-  SmartScreen may warn about it; the README says what to do.
-- **There is no continuous integration.** "Works from a fresh clone" was checked by hand on
-  2026-11-25, on the same PC the code was written on; nothing checks it again when the
-  code changes.
-
-## Not yet verified
-
-The program has run on one PC. No second or clean machine has been available. That leaves
-unknown:
-
-- How antivirus and SmartScreen react to the unsigned built program on a PC that has never
-  seen it.
-- The built program on a machine with no Python installed.
-- `Manufacturer` strings from other machines against the maker list.
-- A domain-joined PC.
-- A real "access denied" or missing event log (covered by stubs run through real PowerShell
-  only).
-- A PC where the tool's process is already inside a job object that forbids nesting.
-- A device that really reports a problem code, seen in the window (covered by stubs and by
-  the real command on absent devices).
 
 ## Small things seen and left
 
@@ -76,18 +113,14 @@ unknown:
 
 ## Shape: where a change would touch several places
 
-From the shape check of 2026-11-25, with its numbers. Number 1 (the hiding choice set in two
-places) and number 6 (each view's own words and order) were done. None of the rest is a fault
-today.
+From the shape check of 2026-11-25, with its numbers. Numbers 1 (the hiding choice set in two
+places), 3 (event numbers, held by `tests/test_command_numbers.py`), 4 (one matching rule,
+`tests/test_one_matching_rule.py`), 5 (the tests read `scan.CHECKS`) and 6 (each view's own
+words and order, `tests/shape_test.py`) are done. None of the rest is a fault today.
 
 - **2. What each command returns is described three times**: in the command, in the rules
   and in `tests/builders.py`. Nothing checks the services builder against the real services
   command (the crashes builder is checked).
-- **3. Each check's event numbers** are written in its command and again in its rules.
-- **4. The two fixed name lists** (`servicenames.py`, `programkind.py`) each have their own
-  copy of one matching rule.
-- **5. The list of checks is copied by hand in the tests.** A fifth check would sit outside
-  the hiding proof while those tests still pass. Do this one first if a check is added.
 
 ## Improvements
 
@@ -102,9 +135,12 @@ today.
 - **Copy or save the report.** Not present by design in the first version; if added, the
   saved text must follow the hiding switch, and saving is a decision about the "nothing
   written" ground rule.
-- **Continuous integration** that runs the tests and linters on a Windows runner.
-- **Size of the built program**: exclude unused Qt modules in `build_program.py`.
-- **A signed build**, which would end the SmartScreen warning.
+- **Windows 10.** The first release's installer refuses it. Supporting it needs a Windows 10
+  machine to test on.
+- **Updates.** An upgrade is made by running a newer installer. There is no automatic
+  update, and no staged replacement with rollback: if an upgrade is cancelled halfway, the
+  installer is run again. An older installer over a newer install is not refused.
+- **Winget and the Microsoft Store** are not used.
 
 ## Ground rules to keep
 
