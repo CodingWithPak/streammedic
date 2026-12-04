@@ -78,7 +78,7 @@ def python_files():
 
 
 def test_the_facts_have_their_expected_shapes():
-    assert release_facts.DISPLAY_NAME == "PakCheck"
+    assert release_facts.DISPLAY_NAME == "StreamMedic"
     assert re.fullmatch(r"[A-Za-z]+(\.[A-Za-z]+)+", release_facts.TASKBAR_ID)
     guid = release_facts.INSTALLER_ID
     assert guid.startswith("{") and guid.endswith("}")
@@ -117,7 +117,7 @@ def test_the_guard_reads_the_scripts_at_the_top_and_every_folder():
 
 # The program's name as a workflow can type it: with spaces or hyphens.
 TYPED_NAME = re.compile(
-    r"(?<![A-Za-z_])pak[ -]?check(?![A-Za-z_])", re.IGNORECASE
+    r"(?<![A-Za-z_])stream[ -]?medic(?![A-Za-z_])", re.IGNORECASE
 )
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
 

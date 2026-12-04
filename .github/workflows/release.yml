@@ -124,7 +124,7 @@ jobs:
       # else.
       - name: Install, start and uninstall the installer
         env:
-          PAKCHECK_INSTALL_SMOKE_ON_RUNNER: "1"
+          STREAMMEDIC_INSTALL_SMOKE_ON_RUNNER: "1"
         run: |
           $installer = Get-ChildItem -LiteralPath dist\installer -Filter '*.exe'
           if (@($installer).Count -ne 1) {
@@ -326,5 +326,5 @@ jobs:
           $checksum = (Get-ChildItem -LiteralPath installer -Filter '*.sha256').FullName
           $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
           $notes = "Draft made by the release workflow from commit $env:COMMIT, run attempt $env:ATTEMPT. SHA-256 of the installer: $digest. Compare this digest with the run summary before publishing."
-          gh release create $env:TAG $installer $checksum --draft --verify-tag --title "PakCheck $env:TAG" --notes $notes --repo $env:REPO
+          gh release create $env:TAG $installer $checksum --draft --verify-tag --title "StreamMedic $env:TAG" --notes $notes --repo $env:REPO
           if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -65,7 +65,7 @@ def test_the_logo_files_are_the_programs_own_and_exist():
 
 def test_the_installer_is_named_from_the_display_name_and_version():
     assert bi.installer_name(facts().release) == (
-        f"PakCheck-Setup-{version()}.exe"
+        f"StreamMedic-Setup-{version()}.exe"
     )
 
 
@@ -76,7 +76,7 @@ def test_the_command_names_the_output_folder_file_and_script(tmp_path):
     )
     assert command[0] == str(compiler)
     assert f"/O{tmp_path / 'out'}" in command
-    assert f"/FPakCheck-Setup-{version()}" in command
+    assert f"/FStreamMedic-Setup-{version()}" in command
     assert command[-1] == str(ROOT / "packaging" / "installer.iss")
 
 

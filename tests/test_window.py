@@ -370,7 +370,7 @@ def test_the_light_has_one_lamp_lit_for_each_verdict(qapp, make):
 
 def test_title_and_sizes(qapp, make):
     window, _ = make(h.healthy())
-    assert window.windowTitle() == "PakCheck"
+    assert window.windowTitle() == "StreamMedic"
     assert window.minimumWidth() >= 560 and window.minimumHeight() >= 480
     assert window.width() > window.minimumWidth()
 

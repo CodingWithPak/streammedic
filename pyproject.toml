@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pakcheck"
+name = "streammedic"
 version = "0.1.0"
 description = "Read-only Windows health check in plain English."
 readme = "README.md"
@@ -23,7 +23,7 @@ build = ["pyinstaller"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-pakcheck = ["assets/*.ico"]
+streammedic = ["assets/*.ico"]
 
 [tool.black]
 line-length = 79

@@ -118,14 +118,14 @@ jobs:
       # at the result; the first one starts the frozen program.
       - name: Test the frozen program
         env:
-          PAKCHECK_RUN_BUILD_TEST: "1"
+          STREAMMEDIC_RUN_BUILD_TEST: "1"
         run: |
           .venv\Scripts\python.exe -m pytest tests\test_real_build.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Test the installer file
         env:
-          PAKCHECK_RUN_INSTALLER_TEST: "1"
+          STREAMMEDIC_RUN_INSTALLER_TEST: "1"
         run: |
           .venv\Scripts\python.exe -m pytest tests\test_real_installer.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -136,7 +136,7 @@ jobs:
       # else.
       - name: Install, start and uninstall the installer
         env:
-          PAKCHECK_INSTALL_SMOKE_ON_RUNNER: "1"
+          STREAMMEDIC_INSTALL_SMOKE_ON_RUNNER: "1"
         run: |
           $installer = Get-ChildItem -LiteralPath dist\installer -Filter '*.exe'
           if (@($installer).Count -ne 1) {
@@ -203,7 +203,7 @@ jobs:
           }
           # Nothing may be installed.
           $programs = Join-Path $env:LOCALAPPDATA 'Programs'
-          if (Test-Path -Path (Join-Path $programs 'PakCheck*')) {
+          if (Test-Path -Path (Join-Path $programs 'StreamMedic*')) {
             Write-Output 'A program folder exists after the refusal.'
             exit 1
           }

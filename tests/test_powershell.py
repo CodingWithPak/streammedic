@@ -212,15 +212,15 @@ def test_the_parents_module_cache_setting_is_not_passed_on(monkeypatch):
 
 def test_the_rest_of_the_environment_is_kept(monkeypatch):
     # PowerShell needs SystemRoot, TEMP and the like to start at all.
-    monkeypatch.setenv("PAKCHECK_EXAMPLE_SETTING", "kept")
+    monkeypatch.setenv("STREAMMEDIC_EXAMPLE_SETTING", "kept")
     runner = fake_runner(b"[]")
     _run(monkeypatch, runner)
-    assert runner.envs[0]["PAKCHECK_EXAMPLE_SETTING"] == "kept"
+    assert runner.envs[0]["STREAMMEDIC_EXAMPLE_SETTING"] == "kept"
 
 
 def test_a_real_child_receives_the_environment_it_is_given():
-    shown = "import os; print(os.environ.get('PAKCHECK_EXAMPLE', ''))"
-    env = dict(os.environ, PAKCHECK_EXAMPLE="given")
+    shown = "import os; print(os.environ.get('STREAMMEDIC_EXAMPLE', ''))"
+    env = dict(os.environ, STREAMMEDIC_EXAMPLE="given")
     out = powershell.run_process([sys.executable, "-c", shown], 20, env=env)
     assert out.stdout.strip() == b"given"
 

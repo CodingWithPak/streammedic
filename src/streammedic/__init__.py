@@ -1,1 +1,1 @@
-"""PakCheck: a read-only Windows health tool."""
+"""StreamMedic: a read-only Windows health tool."""

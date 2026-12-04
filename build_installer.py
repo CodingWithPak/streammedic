@@ -136,7 +136,7 @@ def find_compiler(
 
 
 def installer_name(facts: ReleaseFacts) -> str:
-    """``PakCheck-Setup-<version>.exe``, from the display name."""
+    """``StreamMedic-Setup-<version>.exe``, from the display name."""
     stem = facts.display_name.replace(" ", "-")
     return f"{stem}-Setup-{facts.version}.exe"
 

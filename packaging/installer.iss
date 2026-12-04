@@ -2,7 +2,7 @@
 ;
 ; It holds no facts of its own. build_installer.py passes every name,
 ; identifier and the version as /D definitions, read from
-; src/pakcheck/release_facts.py and pyproject.toml, passes the logo files
+; src/streammedic/release_facts.py and pyproject.toml, passes the logo files
 ; and the program folder as full paths, and chooses the output
 ; folder and file name with /O and /F. Compile it through that script:
 ;

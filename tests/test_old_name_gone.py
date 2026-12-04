@@ -1,4 +1,4 @@
-"""The program's former name does not return to any text file.
+"""The program's former names do not return to any text file.
 
 The old spellings are built from pieces here so that this file does not
 contain them itself.

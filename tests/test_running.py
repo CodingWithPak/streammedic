@@ -32,7 +32,7 @@ SYNCHRONIZE = 0x00100000
 LIMIT = 30
 # How deep the run of this file inside itself is: unset at the top,
 # then 1, then 2. The run at depth 2 starts no further run.
-NESTED = "PAKCHECK_INNER_RUNNING_TEST"
+NESTED = "STREAMMEDIC_INNER_RUNNING_TEST"
 DEEPEST = 2
 NESTED_LIMIT = 120
 
@@ -133,7 +133,7 @@ def test_every_start_marks_the_program_first(monkeypatch, argv):
 
 def unique_name() -> str:
     """A mutex name only this test run uses."""
-    return f"PakCheck.Test.{uuid.uuid4().hex}"
+    return f"StreamMedic.Test.{uuid.uuid4().hex}"
 
 
 def hold_real_name_helper() -> subprocess.Popen:

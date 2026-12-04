@@ -6,12 +6,12 @@ only in ``pyproject.toml``, and the build reads it there.
 """
 
 # The name a person sees: window title, program file, Start menu entry.
-DISPLAY_NAME = "PakCheck"
+DISPLAY_NAME = "StreamMedic"
 
 # Windows groups taskbar buttons and picks their icon by this name. The
 # window sets it for its own process; the installer's shortcuts carry the
 # same value so a pinned shortcut and the running window are one button.
-TASKBAR_ID = "PakCheck.Window"
+TASKBAR_ID = "StreamMedic.Window"
 
 # The installer's fixed identifier (Inno Setup's AppId). Generated once
 # and never changed: an installer with the same identifier upgrades the
@@ -21,4 +21,4 @@ INSTALLER_ID = "{C65790B0-71C1-419D-BC64-4D500A83F234}"
 # Held by the program from start to exit. The installer and uninstaller
 # look for it to tell that the program is running. Letters, digits and
 # dots only: Inno Setup separates mutex names with commas.
-MUTEX_NAME = "PakCheck.Running.C65790B0"
+MUTEX_NAME = "StreamMedic.Running.C65790B0"
