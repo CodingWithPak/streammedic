@@ -174,6 +174,7 @@ and of Windows's own warning in `docs\images` were taken inside Windows Sandbox.
 - There is no saved report and no copy button.
 - The program is not signed, so Windows shows a warning on the first run of the
   installer, and a PC with Smart App Control turned on blocks it.
-- It has been run on one real PC and in Windows Sandbox. It has not been run on a second
-  real PC or under a standard (non-administrator) Windows account.
+- The first release has been run on two real Windows 11 PCs, in a clean Windows Sandbox, and on
+  GitHub's Windows build machines. On other hardware it may report a false problem or miss
+  one. It has not been run under a standard (non-administrator) Windows account.
 - Open work and cases that have not been checked yet are in [TODO.md](../TODO.md).

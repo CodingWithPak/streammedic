@@ -199,8 +199,11 @@ nothing else to delete. If the program is open, the uninstaller asks you to clos
 
 ## Known limits
 
-- It has been run on one real PC and in Windows Sandbox. It has not been run on a second
-  real PC, or under a standard (non-administrator) Windows account.
+- This is the first release. It has been run on two real Windows 11 PCs, in a clean
+  Windows Sandbox, and on GitHub's Windows build machines. On other hardware or setups it may
+  report something that is not a real problem, or miss something. If that happens, please
+  [open an issue](https://github.com/CodingWithPak/streammedic/issues). It has not been run
+  under a standard (non-administrator) Windows account.
 - It is for Windows 11 only. The installer is set to stop on an older Windows and install
   nothing; that stop has not been tried on an older Windows.
 - The installer is not signed. Windows shows a warning, and a PC with Smart App Control

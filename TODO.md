@@ -38,11 +38,12 @@ why it is open.
 
 ## Not yet verified
 
-The program has run on one real PC and in Windows Sandbox. That leaves unknown:
+The program has run on two real PCs and in Windows Sandbox. That leaves unknown:
 
-- **A second real PC**, and a clean machine with no Python installed other than Sandbox.
+- **More kinds of hardware**, and a clean machine with no Python installed other than
+  Sandbox. On other PCs it may report a false problem or miss one.
 - **A standard (non-administrator) Windows account.** The checks have always been run
-  without elevation on the one real PC, and Sandbox's account is an administrator.
+  without elevation on the PC it was built on, and Sandbox's account is an administrator.
 - **A PC with Smart App Control turned on.** Windows blocks an unsigned installer there
   with no way past; the README says so, and this has not been seen on a PC.
 - **The browser's own download warning** ("Keep"). It was not tried; the README describes it
