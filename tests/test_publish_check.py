@@ -429,13 +429,22 @@ def test_a_baseline_line_from_the_scanner_is_not_accepted(release):
 
 
 def test_a_count_that_does_not_match_the_lines_is_not_accepted(release):
-    release.setup_out = (
-        "leakguard: BLOCKED - 2 finding(s). \n" + finding("x.exe") + "\n",
-        1,
-    )
+    # The scanner says it found one thing but lists none: a lost line.
+    release.setup_out = ("leakguard: BLOCKED - 1 finding(s). \n", 1)
     code, output = release.run()
     assert code == 1, output
+    assert "does not match" in output
     assert output.rstrip().splitlines()[-1].endswith("need your judgment")
+
+
+def test_a_path_that_could_leave_the_folder_is_not_a_plain_path():
+    for where in ("a/../b", "./a", "a//b", "C:/a", "a\\b", ""):
+        assert publish_check.plain_parts(where) is None, where
+    assert publish_check.plain_parts("_internal/PySide6/x.dll") == (
+        "_internal",
+        "PySide6",
+        "x.dll",
+    )
 
 
 def test_the_scanner_failing_with_no_finding_lines_is_not_accepted(release):
