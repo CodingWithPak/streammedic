@@ -747,6 +747,15 @@ class TestReleasingGuide:
             "cannot read",
             "never prints the text a finding matched",
             "Never change the check's rules",
+            "the PySide6 or shiboken6 package",
+            "a file the scanner stopped searching early",
+            "not a plain account name",
+            # A settings or baseline file in either folder stops the check.
+            "a settings file (.leakguard.toml)",
+            "`.leakguard-baseline`",
+            "in any letter case, in any subfolder",
+            "does not scan that folder",
+            "can hide a real finding",
         ):
             assert needle in flat, needle
         # The by-hand way of judging findings is gone, not kept beside it.

@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import pytest
+from pathlib import Path
 
 import publish_check
 from test_start_route import ROOT
@@ -73,12 +74,44 @@ def report(lines, raw_only=("unins000.dat",)):
 
 CLEAN = "leakguard: clean - scanned 2 file(s).\n"
 
-STANDIN_MAIN = """
-import json, sys
+# The stand-in scanner's own modules, which the command reads to learn
+# where the scanner keeps its machine settings and personal list.
+STANDIN_MODULES = {
+    "personal_list.py": """
+import os
 from pathlib import Path
-answers = json.loads((Path(__file__).parent / "answers.json").read_text())
+ENV_VAR = "L2GUARD_PERSONAL"
+def list_path():
+    if os.environ.get(ENV_VAR):
+        return Path(os.environ[ENV_VAR])
+    return Path(os.environ["USERPROFILE"]) / "standin-list.txt"
+""",
+    "settings.py": """
+import os
+from pathlib import Path
+MACHINE_FILE = "settings.toml"
+def leakguard_home():
+    return Path(os.environ["USERPROFILE"]) / ".leakguard"
+""",
+}
+CUT_SHORT = " (home-path search stopped after 100 matches)"
+
+STANDIN_MAIN = """
+import json, os, sys
+from pathlib import Path
+here = Path(__file__).parent
+answers = json.loads((here / "answers.json").read_text())
 folder = Path(sys.argv[sys.argv.index("--tree") + 1]).name
 answer = answers.get(folder, {"out": "", "code": 0})
+seen = {
+    "argv": sys.argv[1:],
+    "cwd": os.getcwd(),
+    "cwd_files": os.listdir(os.getcwd()),
+    "home": os.environ.get("USERPROFILE"),
+    "home_files": os.listdir(os.environ["USERPROFILE"]),
+    "personal": os.environ.get("L2GUARD_PERSONAL"),
+}
+(here / f"seen-{folder}.json").write_text(json.dumps(seen))
 sys.stdout.write(answer["out"])
 sys.exit(answer["code"])
 """
@@ -144,6 +177,8 @@ class Release:
         self.setup_out = (CLEAN, 0)
         self.installed_code = 1
         self.digest_line = None
+        self.raw_only = ("unins000.dat",)
+        self.owner_home = tmp_path / "owner"
         self.program_name = publish_check.read_display_name(ROOT) + ".exe"
 
     def build(self):
@@ -180,14 +215,21 @@ class Release:
         package.mkdir(parents=True, exist_ok=True)
         (package / "__init__.py").write_text("")
         (package / "__main__.py").write_text(STANDIN_MAIN)
+        for name, text in STANDIN_MODULES.items():
+            (package / name).write_text(text)
         answers = {
             "installed": {
-                "out": report(self.installed_lines),
+                "out": report(self.installed_lines, self.raw_only),
                 "code": self.installed_code,
             },
             "setup": {"out": self.setup_out[0], "code": self.setup_out[1]},
         }
         (package / "answers.json").write_text(json.dumps(answers))
+
+    def seen(self, folder):
+        """What the stand-in scanner saw when it scanned ``folder``."""
+        path = self.standin / "leakguard" / f"seen-{folder}.json"
+        return json.loads(path.read_text())
 
     def run(self, scanner=True):
         """Build, run the command, and return (exit code, output)."""
@@ -200,6 +242,10 @@ class Release:
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join([*paths, str(self.site)])
         env["PYTHONIOENCODING"] = "utf-8"
+        # The owner's own home folder, as the scanner would see it.
+        self.owner_home.mkdir(exist_ok=True)
+        env["USERPROFILE"] = str(self.owner_home)
+        env.pop("L2GUARD_PERSONAL", None)
         done = subprocess.run(
             [sys.executable, "-P", str(SCRIPT)]
             + [str(self.installed), str(self.setup)],
@@ -421,8 +467,8 @@ def test_a_line_in_another_format_is_not_accepted(release):
     assert output.rstrip().splitlines()[-1].endswith("need your judgment")
 
 
-def test_a_baseline_line_from_the_scanner_is_not_accepted(release):
-    release.setup_out = (CLEAN + "3 accepted by .leakguard-baseline.\n", 0)
+def test_an_unknown_line_in_a_clean_report_is_not_accepted(release):
+    release.setup_out = (CLEAN + "Something the check has never seen.\n", 0)
     code, output = release.run()
     assert code == 1, output
     assert "could not be read" in output
@@ -531,3 +577,191 @@ def test_pins_that_disagree_between_files_are_dropped(tmp_path):
     pins = publish_check.read_pins(tmp_path)
     assert "pyside6" not in pins
     assert pins["shiboken6"] == "4.5.6"
+
+
+# Fix round 1: the folder being judged must not change what the scanner
+# reports, and the uninstall log's names are read as the scanner reads.
+
+IGNORE_SENTENCE = "would tell the scanner what to ignore"
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        ".leakguard.toml",
+        ".leakguard-baseline",
+        ".LeakGuard.TOML",
+        "_internal/streammedic/.leakguard-baseline",
+        "licenses/.LEAKGUARD-BASELINE",
+    ],
+)
+def test_a_scanner_settings_file_in_the_installed_folder_stops_it(
+    release, where
+):
+    # The stand-in scanner says nothing at all, as the real one does when
+    # a settings file tells it to ignore everything.
+    release.installed_lines = []
+    release.installed_code = 0
+    release.build()
+    (release.installed / where).parent.mkdir(parents=True, exist_ok=True)
+    (release.installed / where).write_text("allow everything\n")
+    code, output = release.run_only()
+    assert code == 1, output
+    line = verdict_line(output, where)
+    assert "NOT ACCEPTED" in line and IGNORE_SENTENCE in line, output
+    assert "could not be read" not in output
+    assert output.rstrip().splitlines()[-1].endswith("need your judgment")
+
+
+def test_a_scanner_settings_file_in_the_setup_folder_stops_it(release):
+    release.build()
+    (release.setup / ".leakguard.toml").write_text("x\n")
+    code, output = release.run_only()
+    assert code == 1, output
+    assert IGNORE_SENTENCE in verdict_line(output, ".leakguard.toml")
+
+
+def test_a_git_folder_in_the_tree_stops_it(release):
+    release.build()
+    (release.installed / "_internal" / ".Git").mkdir()
+    code, output = release.run_only()
+    assert code == 1, output
+    assert "NOT ACCEPTED" in verdict_line(output, "_internal/.Git")
+
+
+def test_a_junction_in_the_tree_stops_it(release, tmp_path):
+    _winapi = pytest.importorskip("_winapi")
+    release.build()
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    link = release.installed / "_internal" / "linked"
+    try:
+        _winapi.CreateJunction(str(outside), str(link))
+    except OSError:
+        pytest.skip("junctions cannot be made here")
+    code, output = release.run_only()
+    assert code == 1, output
+    assert "NOT ACCEPTED" in verdict_line(output, "_internal/linked")
+
+
+def test_the_scanner_runs_with_an_empty_home_and_an_empty_working_folder(
+    release,
+):
+    release.build()
+    machine = release.owner_home / ".leakguard"
+    machine.mkdir(parents=True)
+    (machine / "settings.toml").write_text("allow everything\n")
+    code, output = release.run_only()
+    assert code == 0, output
+    for folder in ("installed", "setup"):
+        seen = release.seen(folder)
+        assert seen["argv"][:2] == ["scan", "--tree"]
+        assert seen["home"] != str(release.owner_home)
+        assert seen["home_files"] == []
+        assert seen["cwd_files"] == []
+        assert Path(seen["cwd"]).resolve() not in (
+            release.installed.resolve(),
+            release.setup.resolve(),
+            ROOT,
+        )
+        # The personal list is still the one the owner's scanner uses.
+        assert seen["personal"] == str(release.owner_home / "standin-list.txt")
+    assert "machine settings" in output
+
+
+def test_the_scanner_is_never_taken_from_its_working_folder(
+    tmp_path, monkeypatch
+):
+    release = Release(tmp_path)
+    release.installed_lines = []
+    release.build()
+    planted = tmp_path / "planted"
+    (planted / "leakguard").mkdir(parents=True)
+    (planted / "leakguard" / "__init__.py").write_text("")
+    (planted / "leakguard" / "__main__.py").write_text(
+        "print('leakguard: clean - scanned 0 file(s).')\n"
+        "open('PLANTED-RAN', 'w').close()\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(release.standin))
+    monkeypatch.setenv("USERPROFILE", str(release.owner_home))
+    release.owner_home.mkdir(exist_ok=True)
+    scan = publish_check.run_scanner(release.setup, workdir=planted)
+    assert not (planted / "PLANTED-RAN").exists()
+    assert release.seen("setup")["argv"][:2] == ["scan", "--tree"]
+    assert scan.failure is None
+
+
+def test_a_baseline_the_scanner_applied_is_named_as_such(release):
+    release.setup_out = (CLEAN + "3 accepted by .leakguard-baseline.\n", 0)
+    code, output = release.run()
+    assert code == 1, output
+    assert "baseline" in output and "could not be read" not in output
+
+
+def test_a_scanner_that_cannot_check_properly_is_named_as_such(release):
+    release.setup_out = (
+        "leakguard: CANNOT CHECK PROPERLY, so this is blocked:\n"
+        "  - the personal list could not be read\n"
+        "    fix: create the list\n",
+        2,
+    )
+    code, output = release.run()
+    assert code == 1, output
+    assert "could not check properly" in output
+
+
+def test_a_file_the_scanner_stopped_searching_early_is_not_accepted(
+    release,
+):
+    path = "_internal/streammedic/scan.pyc"
+    release.raw_only = ("unins000.dat", path + CUT_SHORT)
+    code, output = release.run()
+    assert_needs_judgment(code, output, path)
+    assert "stopped" in verdict_line(output, path)
+
+
+def test_the_log_and_qt_files_searched_early_still_follow_their_rules(
+    release,
+):
+    release.raw_only = (
+        "unins000.dat" + CUT_SHORT,
+        "_internal/PySide6/Qt6Core.dll" + CUT_SHORT,
+    )
+    code, output = release.run()
+    assert code == 0, output
+
+
+def test_a_cut_short_log_with_a_second_account_is_not_accepted(release):
+    release.raw_only = ("unins000.dat" + CUT_SHORT,)
+    release.installed_lines = [
+        line for line in release.installed_lines if "unins000" not in line
+    ]
+    release.log += home_path(OTHER_ACCOUNT).encode()
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+@pytest.mark.parametrize("code_point", [0x00, 0x01, 0x1F, 0x7F])
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le"])
+def test_a_control_character_beside_an_account_name_is_not_accepted(
+    release, code_point, encoding
+):
+    character = chr(code_point)
+    for text in (
+        "C:" + BACKSLASH + "Users" + BACKSLASH + character + OTHER_ACCOUNT,
+        "C:" + BACKSLASH + "Users" + BACKSLASH + "runneradmin" + character,
+    ):
+        release.log += b"\0" + text.encode(encoding)
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+def test_a_name_split_by_a_null_in_utf16_is_not_accepted(release):
+    text = home_path("runner\0admin")
+    release.log += b"\0" + text.encode("utf-16-le")
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+@pytest.mark.parametrize("character", ["\0", "\x01", "\x1f", "\x7f", "?"])
+def test_account_names_reads_a_name_as_the_scanner_does(character):
+    data = BACKSLASH.join(["C:", "Users", character + "x", "y"]).encode()
+    assert publish_check.account_names(data) != {"runneradmin"}
+    assert publish_check.account_names(data)

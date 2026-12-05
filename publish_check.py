@@ -28,9 +28,24 @@ hand on every run:
    pinned in ``requirements/``.
 
 Everything else is not accepted: any other file, anything in the setup
-folder, a line of the scanner's report that is not in its known form, and
-a report that does not add up. The command prints file names, check names
-and its verdicts; it never prints the text a finding matched.
+folder, a line of the scanner's report that is not in its known form, a
+report that does not add up, and a file the scanner stopped searching
+early unless one of the two rules, which read the whole file, accepts it.
+The command prints file names, check names and its verdicts; it never
+prints the text a finding matched.
+
+The folders being judged must not be able to change what the scanner
+reports. Before it scans a folder, the command walks it and refuses (each
+file NOT ACCEPTED, and that folder not scanned) when it holds anything
+the scanner would read as settings or a baseline (any name starting with
+``.leakguard``, in any letter case, anywhere), a ``.git`` folder (the
+scanner does not look inside one), or a link or junction (the scanner may
+not follow it). The scanner then runs with ``-P``, from an empty working
+folder of its own, with ``USERPROFILE`` pointing at an empty home folder
+of its own, so neither the folders, the working folder nor the owner's
+machine settings can add allowances. Its personal list is passed by path,
+worked out by the scanner's own code, so the list itself is never opened
+here.
 
 Standard library only. The program's name comes from
 ``src/streammedic/release_facts.py``, never typed here.
@@ -47,6 +62,7 @@ import re
 import runpy
 import subprocess
 import sys
+import tempfile
 from base64 import urlsafe_b64decode
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,6 +80,23 @@ NO_SCANNER = (
     "The leak scanner cannot be run: Python cannot find the 'leakguard'"
     " module, so put the scanner's folder on PYTHONPATH and run this again."
 )
+NO_SCANNER_PARTS = (
+    "The leak scanner cannot be run safely: its 'personal_list' or"
+    " 'settings' module is not the one this check was written for."
+)
+
+# What a scanned folder could hold to change what the scanner reports.
+# The scanner reads ``.leakguard.toml`` and ``.leakguard-baseline`` from
+# the top of the folder (leakguard/sources.py, ``tree_input``); every name
+# with this prefix is refused, at any depth and in any letter case.
+SCANNER_FILES = ".leakguard"
+GIT_FOLDER = ".git"
+IGNORE_REASON = (
+    "this file would tell the scanner what to ignore; remove it and run"
+    " the check again"
+)
+GIT_REASON = "the scanner does not look inside a .git folder"
+LINK_REASON = "a link or junction, which the scanner may not follow"
 # Generous: the installed folder is tens of megabytes of raw bytes.
 SCAN_LIMIT = 3600
 CHUNK = 2**20
@@ -97,12 +130,22 @@ RAW_ONLY = re.compile(
     r" were searched for personal terms and home paths\):"
 )
 RAW_ONLY_FILE = re.compile(r"  (\S.*)")
+# A file whose raw search the scanner stopped early (leakguard/checks/
+# raw.py, ``MAX_MARKER_HITS``): a file can hide a path behind many others.
+CUT_SHORT_FILE = re.compile(
+    r"  (\S.*) \(home-path search stopped after [0-9]+ matches\)"
+)
+BASELINE_USED = re.compile(r"[0-9]+ accepted by \.leakguard-baseline\.")
+CANNOT_CHECK = "leakguard: CANNOT CHECK PROPERLY, so this is blocked:"
+CANNOT_CHECK_DETAIL = re.compile(r"  - .*|    fix: .*")
 
-# An account name after a home-folder root, as the scanner reads one:
-# ``<drive>:\Users\<name>``, ``\\<host>\Users\<name>``, ``/home/<name>``.
+# An account name after a home-folder root. The name is read with the
+# scanner's own character class for ``path.user_home`` (leakguard/checks/
+# paths.py, ``_NAME``), but may be empty, so that anything after the root
+# other than a plain name (a control character, a character Windows does
+# not allow in a name) is a name that is not the build account.
 ACCOUNT = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])(?:users|home)[\\/]+"
-    r"([^\\/\s\"'<>:*?|`\x00-\x1f]+)"
+    r"(?i)(?<![A-Za-z0-9_])(?:users|home)[\\/]+([^\\/\s\"'<>:*?|`]*)"
 )
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s\\;]+)", re.MULTILINE)
 
@@ -123,6 +166,7 @@ class ScanReport:
     findings: list[Finding] = field(default_factory=list)
     unreadable: int = 0
     raw_only: int = 0
+    cut_short: list[str] = field(default_factory=list)
     failure: str | None = None
 
 
@@ -172,35 +216,58 @@ def parse_report(text: str, exit_code: int) -> ScanReport:
     skipped: unknown lines in ``unreadable``, a report that does not add up
     or a wrong exit code in ``failure``."""
     scan = ScanReport()
-    declared = None
-    clean = 0
-    raw_declared = None
+    tally = Tally()
     for line in text.splitlines():
         # A finding line is read as a finding wherever it stands, so the
         # list of raw-byte files can never swallow one.
         if found := FINDING.fullmatch(line):
             where = LINE_NUMBER.sub("", found["where"])
             scan.findings.append(Finding(where, found["check"]))
-        elif raw_declared is not None and RAW_ONLY_FILE.fullmatch(line):
+        elif tally.raw_declared is not None and (
+            found := CUT_SHORT_FILE.fullmatch(line)
+        ):
+            scan.raw_only += 1
+            scan.cut_short.append(found[1])
+        elif tally.raw_declared is not None and RAW_ONLY_FILE.fullmatch(line):
             scan.raw_only += 1
         elif found := BLOCKED.fullmatch(line):
-            declared = int(found[1]) if declared is None else -1
+            tally.declared = int(found[1]) if tally.declared is None else -1
         elif CLEAN.fullmatch(line):
-            clean += 1
+            tally.clean += 1
         elif FIX.fullmatch(line) or line == BASELINE_HINT:
             continue
         elif found := RAW_ONLY.fullmatch(line):
-            raw_declared = int(found[1])
+            tally.raw_declared = int(found[1])
+        elif BASELINE_USED.fullmatch(line):
+            tally.baseline_used = True
+        elif line == CANNOT_CHECK:
+            tally.cannot_check = True
+        elif tally.cannot_check and CANNOT_CHECK_DETAIL.fullmatch(line):
+            continue
         else:
             scan.unreadable += 1
-    scan.failure = report_failure(
-        scan, exit_code, declared, clean, raw_declared
-    )
+    scan.failure = report_failure(scan, exit_code, tally)
     return scan
 
 
-def report_failure(scan, exit_code, declared, clean, raw_declared):
+@dataclass
+class Tally:
+    """The summary lines of one report, as counted while reading it."""
+
+    declared: int | None = None
+    clean: int = 0
+    raw_declared: int | None = None
+    baseline_used: bool = False
+    cannot_check: bool = False
+
+
+def report_failure(scan: ScanReport, exit_code: int, tally: Tally):
     """A sentence when the report does not add up, else None."""
+    declared, clean = tally.declared, tally.clean
+    if tally.cannot_check:
+        return "the scanner could not check properly; run it alone to see why"
+    if tally.baseline_used:
+        return "the scanner left out findings listed in a baseline file"
     if exit_code not in (0, 1):
         return f"the scanner ended with exit code {exit_code}"
     if exit_code == 0 and (clean != 1 or declared is not None):
@@ -213,7 +280,7 @@ def report_failure(scan, exit_code, declared, clean, raw_declared):
         return (
             "the number of findings the scanner gave does not match its lines"
         )
-    if raw_declared is not None and raw_declared != scan.raw_only:
+    if tally.raw_declared is not None and tally.raw_declared != scan.raw_only:
         return (
             "the scanner's list of files searched as raw bytes is incomplete"
         )
@@ -224,13 +291,49 @@ def scanner_available() -> bool:
     return importlib.util.find_spec(SCANNER) is not None
 
 
-def run_scanner(folder: Path) -> ScanReport:
-    """Run the scanner on ``folder`` and read its report.
+def scanner_parts():
+    """The scanner's own ``personal_list`` and ``settings`` modules, or
+    None when they are missing or not the shape this check expects."""
+    try:
+        personal = importlib.import_module(f"{SCANNER}.personal_list")
+        settings = importlib.import_module(f"{SCANNER}.settings")
+        personal.ENV_VAR, personal.list_path
+        settings.MACHINE_FILE, settings.leakguard_home
+    except (ImportError, AttributeError):
+        return None
+    return personal, settings
 
-    ``-P`` keeps the working folder off the scanner's import path, so a
-    file in a scanned folder can never stand in for the scanner.
+
+def machine_settings_exist(settings) -> bool:
+    """True when the owner's scanner has a machine settings file."""
+    return (Path(settings.leakguard_home()) / settings.MACHINE_FILE).is_file()
+
+
+def scanner_environment(personal, home: Path) -> dict[str, str]:
+    """The environment the scanner runs in.
+
+    ``USERPROFILE`` (and ``HOME``) point at ``home``, an empty folder, so
+    the scanner finds no machine settings file there. The personal list's
+    path is worked out first, by the scanner's own code in the owner's
+    environment, and passed in the variable the scanner reads, so the list
+    stays in effect. The list itself is never opened here.
     """
     environment = dict(os.environ, PYTHONIOENCODING="utf-8")
+    environment[personal.ENV_VAR] = str(personal.list_path())
+    environment["USERPROFILE"] = str(home)
+    environment["HOME"] = str(home)
+    return environment
+
+
+def run_scanner(folder: Path, workdir: Path, environment=None) -> ScanReport:
+    """Run the scanner on ``folder`` from ``workdir`` and read its report.
+
+    ``-P`` keeps the working folder off the scanner's import path, so a
+    module there can never stand in for the scanner; ``workdir`` should be
+    an empty folder of the check's own.
+    """
+    if environment is None:
+        environment = dict(os.environ, PYTHONIOENCODING="utf-8")
     command = [sys.executable, "-P", "-m", SCANNER, "scan", "--tree"]
     try:
         done = subprocess.run(
@@ -240,7 +343,7 @@ def run_scanner(folder: Path) -> ScanReport:
             encoding="utf-8",
             errors="replace",
             env=environment,
-            cwd=ROOT,
+            cwd=workdir,
             timeout=SCAN_LIMIT,
         )
     except subprocess.TimeoutExpired:
@@ -248,6 +351,27 @@ def run_scanner(folder: Path) -> ScanReport:
             failure=f"the scanner did not finish within {SCAN_LIMIT} seconds"
         )
     return parse_report(done.stdout, done.returncode)
+
+
+def scanner_inputs(folder: Path) -> list[tuple[str, str]]:
+    """Everything in ``folder`` that could change what the scanner reports,
+    as (path inside the folder, reason), found before it is scanned."""
+    found = []
+    pending = [folder]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in sorted(entries, key=lambda item: item.name):
+                where = Path(entry.path).relative_to(folder).as_posix()
+                name = entry.name.casefold()
+                if entry.is_symlink() or os.path.isjunction(entry.path):
+                    found.append((where, LINK_REASON))
+                elif name.startswith(SCANNER_FILES):
+                    found.append((where, IGNORE_REASON))
+                elif name == GIT_FOLDER:
+                    found.append((where, GIT_REASON))
+                elif entry.is_dir(follow_symlinks=False):
+                    pending.append(Path(entry.path))
+    return sorted(found)
 
 
 # The rules.
@@ -275,7 +399,9 @@ def judge_uninstall_log(path: Path, checks: set[str]) -> Verdict:
     others = names - {BUILD_ACCOUNT}
     if others:
         return Verdict(
-            False, f"it names {len(others)} account(s) besides {BUILD_ACCOUNT}"
+            False,
+            f"after a home-folder root it has {len(others)} name(s) other"
+            f" than {BUILD_ACCOUNT}, or something that is not a plain name",
         )
     return Verdict(
         True,
@@ -438,6 +564,19 @@ def judge_folder(title: str, scan: ScanReport, judge) -> int:
         )
         if not verdict.accepted:
             left += len(findings)
+    for where in scan.cut_short:
+        if where in files:
+            continue  # judged above, by a rule that reads the whole file
+        # No finding, but the search stopped early: only a rule that reads
+        # the whole file itself can accept it.
+        verdict = judge(where, {HOME_CHECK})
+        label = "accepted" if verdict.accepted else "NOT ACCEPTED"
+        print(
+            f"  {where}: the scanner stopped searching it early"
+            f" - {label}: {verdict.reason}"
+        )
+        if not verdict.accepted:
+            left += 1
     if scan.unreadable:
         print(
             f"  {scan.unreadable} line(s) of the scanner's report could not"
@@ -451,6 +590,28 @@ def judge_folder(title: str, scan: ScanReport, judge) -> int:
     if scan.raw_only:
         print(f"  The scanner searched {scan.raw_only} file(s) as raw bytes.")
     return left
+
+
+def refuse_folder(title: str, inputs: list[tuple[str, str]]) -> int:
+    """Print why a folder is not scanned; return how many need judgment."""
+    print(
+        f"{title}: not scanned, {len(inputs)} item(s) could change what the"
+        " scanner reports."
+    )
+    for where, reason in inputs:
+        print(f"  {where}: NOT ACCEPTED: {reason}")
+    return len(inputs)
+
+
+def check_folder(title, folder, judge, workdir, environment) -> int:
+    """Walk ``folder`` first, then scan and judge it if nothing in it could
+    change the scanner's result; return how many need judgment."""
+    inputs = scanner_inputs(folder)
+    if inputs:
+        return refuse_folder(title, inputs)
+    return judge_folder(
+        title, run_scanner(folder, workdir, environment), judge
+    )
 
 
 def check_setup_digest(folder: Path) -> tuple[str | None, str | None]:
@@ -495,8 +656,28 @@ def main(argv=None) -> int:
     if not scanner_available():
         print(NO_SCANNER)
         return 2
+    parts = scanner_parts()
+    if parts is None:
+        print(NO_SCANNER_PARTS)
+        return 2
+    with tempfile.TemporaryDirectory(prefix="publish-check-") as scratch:
+        return check_release(args.installed, args.setup, parts, Path(scratch))
+
+
+def check_release(installed_folder, setup_folder, parts, scratch) -> int:
+    """Scan and judge both folders, with the scanner's empty home and
+    working folder made inside ``scratch``; return the exit code."""
+    personal, settings = parts
+    home, workdir = scratch / "home", scratch / "work"
+    home.mkdir()
+    workdir.mkdir()
+    if machine_settings_exist(settings):
+        print(
+            "Your scanner's machine settings file was left out: the scanner"
+            " runs with an empty home folder of its own."
+        )
+    environment = scanner_environment(personal, home)
     program = read_display_name() + ".exe"
-    installed_folder, setup_folder = args.installed, args.setup
 
     def judge_installed(where, checks):
         return judge_installed_file(installed_folder, where, checks, program)
@@ -506,11 +687,19 @@ def main(argv=None) -> int:
             False, "nothing in the setup file's folder is ever accepted"
         )
 
-    left = judge_folder(
-        "The installed folder", run_scanner(installed_folder), judge_installed
+    left = check_folder(
+        "The installed folder",
+        installed_folder,
+        judge_installed,
+        workdir,
+        environment,
     )
-    left += judge_folder(
-        "The setup file's folder", run_scanner(setup_folder), judge_setup
+    left += check_folder(
+        "The setup file's folder",
+        setup_folder,
+        judge_setup,
+        workdir,
+        environment,
     )
     digest, problem = check_setup_digest(setup_folder)
     if digest:

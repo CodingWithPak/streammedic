@@ -159,23 +159,39 @@ Do all four parts. If any part does not match, do not publish.
      names the home folder of GitHub's own build account, `runneradmin`. The
      check reads the file itself and lists every account name in it. It
      accepts the file's findings only when all of them are home-folder paths
-     and `runneradmin` is the only account named. Any other name, or any other
-     kind of finding in that file, is not accepted.
+     and `runneradmin` is the only account named. Any other name, anything
+     after `Users\` that is not a plain account name (such as a control
+     character), or any other kind of finding in that file, is not accepted.
    - **Qt's own files**, under `_internal\PySide6` or `_internal\shiboken6`.
      They carry paths from the machines Qt was built on, and Qt's built-in
      lists of place names and languages can hold a word that is also on your
      personal list. The check accepts a file's findings only when the file is
-     byte for byte the same as the file in the PySide6 package installed in
-     the project's environment (the same SHA-256 digest), and that package is
-     at the version pinned in the `requirements` folder. A different digest,
-     a file the package does not have, or another version is not accepted,
-     and the check says which.
+     byte for byte the same as the file in the PySide6 or shiboken6 package
+     installed in the project's environment (the same SHA-256 digest), and
+     that package is at the version pinned in the `requirements` folder. A
+     different digest, a file the package does not have, or another version
+     is not accepted, and the check says which.
 
    Everything else is not accepted: a finding in any other file (above all in
    the program file or under `_internal\streammedic`), any finding in the
-   setup file's folder, and any line of the scanner's report the check cannot
-   read. On the first release the scanner reported 111 findings: 100 in the
-   uninstall log and 11 in six Qt files. All were accepted.
+   setup file's folder, a file the scanner stopped searching early, and any
+   line of the scanner's report the check cannot read. On the first release
+   the scanner reported 111 findings: 100 in the uninstall log and 11 in six
+   Qt files. All were accepted.
+
+   The folders being checked must not be able to tell the scanner what to
+   ignore. The scanner reads a settings file (.leakguard.toml) and a list
+   of accepted findings (`.leakguard-baseline`) from the folder it scans, and
+   either one can hide a real finding. So before scanning, the check looks
+   through both folders. If it finds a file whose name starts with
+   `.leakguard` (in any letter case, in any subfolder), a `.git` folder
+   (which the scanner does not look inside) or a link to another folder, it
+   does not scan that folder: it names each item as NOT ACCEPTED and ends
+   with findings that need your judgment. Neither file belongs in a release.
+   Download the files again into a new, empty folder and run the check
+   again. The check also runs the scanner with an empty home folder of its
+   own, so your scanner's own settings file is left out of this check; your
+   personal list is still used.
 
    If the check says it cannot run the leak scanner, the scanner's folder is
    not on the search path. Set it as above and run the check again.
