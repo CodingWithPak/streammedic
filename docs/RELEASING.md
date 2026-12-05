@@ -133,22 +133,49 @@ Do all four parts. If any part does not match, do not publish.
    nothing else in it.
 3. **Run the check.** Open PowerShell in your copy of the repository and run
    the check with the project's own Python. Put the leak scanner's folder on
-   the search path first, so the check can find the scanner:
+   the search path first, as a full path, so the check can find the scanner:
 
    ```
    $env:PYTHONPATH = "<the leak scanner's folder>"
    .venv\Scripts\python publish_check.py "<the program folder>" "<the setup folder>"
    ```
 
+   What this check is for, and what it is not:
+
+   - This check catches an accident: something of yours in a build made
+     from the project's own public source on GitHub's machine. It is not a
+     defence against a build made to hide something.
+   - It does not open the compressed contents of the setup file (searched as
+     raw bytes only), read alternate data streams, or notice a file changed
+     while it runs. It prints file names, never the text inside a file.
+   - Files the scanner can only search as raw bytes (program files, and
+     archives such as zip files, which it does not open) get a search for
+     home-folder paths and personal-list words only, in two text encodings
+     (UTF-8 and UTF-16). The check counts them; it does not open them
+     either.
+   - "Nothing left to judge" means the scanner found nothing beyond the two
+     expected kinds, not that the build is proven clean.
+
    The check runs the leak scanner (`leakguard scan --tree`) over both
    folders. The scanner looks for your name, your home folder and other
-   personal details that must never be inside a published program. For each
-   file with findings, the check prints the file, how many findings it has,
-   the kind of each finding, and its verdict: "accepted" or "NOT ACCEPTED",
-   with the reason. It never prints the text a finding matched. It also
-   compares the setup file with its `.sha256` file and prints the setup
-   file's SHA-256 digest. Its last line is either "Nothing left to judge" or
-   the number of findings that need your judgment.
+   personal details that must never be inside a published program. The
+   check prints, in this order:
+
+   - the folder the leak scanner was loaded from. Make sure it is the copy
+     of the scanner you mean;
+   - for each folder, how many findings the scanner reported and in how many
+     files; then one line per file with findings: the file's name, how many
+     findings it has, the names of the checks that made them, and the verdict,
+     "accepted" or "NOT ACCEPTED", with a short reason. It never prints the
+     text a finding matched, and for the uninstall log it never prints an
+     account name other than `runneradmin`: it says how many other names
+     there are;
+   - how many files the scanner searched as raw bytes, without opening them;
+   - the setup file's SHA-256 digest, and whether it matches the `.sha256`
+     file;
+   - the four lines about what the check is for, as above;
+   - last, either "Nothing left to judge" or the number of findings that
+     need your judgment.
 
    Some findings are expected on every release, and the check accepts only
    these two kinds, and only after it has proven each one again on the files
@@ -157,27 +184,39 @@ Do all four parts. If any part does not match, do not publish.
    - **The uninstall log**, `unins000.dat` at the top of the program folder.
      The installer writes it on the PC it installs on, so in the artifact it
      names the home folder of GitHub's own build account, `runneradmin`. The
-     check reads the file itself and lists every account name in it. It
-     accepts the file's findings only when all of them are home-folder paths
-     and `runneradmin` is the only account named. Any other name, anything
-     after `Users\` that is not a plain account name (such as a control
-     character), or any other kind of finding in that file, is not accepted.
+     check reads the file itself, in several text encodings, and looks at the
+     whole folder name after every `Users\`. It accepts the file's findings
+     only when all of them are home-folder paths and `runneradmin` is the
+     only account named, in any letter case (Windows does not tell account
+     names apart by case). Any other name, a name that only begins with
+     `runneradmin`, anything after `Users\` that is not a plain account name
+     (such as a control character), or any other kind of finding in that
+     file, is not accepted.
    - **Qt's own files**, under `_internal\PySide6` or `_internal\shiboken6`.
      They carry paths from the machines Qt was built on, and Qt's built-in
      lists of place names and languages can hold a word that is also on your
      personal list. The check accepts a file's findings only when the file is
      byte for byte the same as the file in the PySide6 or shiboken6 package
      installed in the project's environment (the same SHA-256 digest), and
-     that package is at the version pinned in the `requirements` folder. A
-     different digest, a file the package does not have, or another version
-     is not accepted, and the check says which.
+     that package, by the name and version in its own record, is at the
+     version pinned in the `requirements` folder. A different digest, a file
+     the package does not have, or another version is not accepted, and the
+     check says which.
 
    Everything else is not accepted: a finding in any other file (above all in
    the program file or under `_internal\streammedic`), any finding in the
-   setup file's folder, a file the scanner stopped searching early, and any
-   line of the scanner's report the check cannot read. On the first release
-   the scanner reported 111 findings: 100 in the uninstall log and 11 in six
-   Qt files. All were accepted.
+   setup file's folder, a file the scanner lists that the check did not find
+   in the folder, and any line of the scanner's report the check cannot read.
+   When the scanner stopped searching a file early (it stops after 100
+   home-folder paths in one file), that file is accepted only when one of the
+   two rules above, which read the whole file themselves, accepts it; any
+   other file whose search stopped early needs your judgment. On the first
+   release the scanner reported 111 findings: 100 in the uninstall log and 11
+   in six Qt files. All were accepted.
+
+   The setup folder must hold the installer under the name the build gives
+   it and its `.sha256` file, both plain files, and nothing else. Anything
+   else, or a file the check cannot read, is NOT ACCEPTED with a sentence.
 
    The folders being checked must not be able to tell the scanner what to
    ignore. The scanner reads a settings file (.leakguard.toml) and a list
@@ -187,14 +226,32 @@ Do all four parts. If any part does not match, do not publish.
    `.leakguard` (in any letter case, in any subfolder), a `.git` folder
    (which the scanner does not look inside) or a link to another folder, it
    does not scan that folder: it names each item as NOT ACCEPTED and ends
-   with findings that need your judgment. Neither file belongs in a release.
-   Download the files again into a new, empty folder and run the check
-   again. The check also runs the scanner with an empty home folder of its
-   own, so your scanner's own settings file is left out of this check; your
-   personal list is still used.
+   with findings that need your judgment. When that happens to the setup
+   folder, the check does not read the setup file at all. Neither file
+   belongs in a release. Download the files again into a new, empty folder
+   and run the check again. The check also runs the scanner with an empty
+   home folder of its own, so your scanner's own settings file is left out of
+   this check; your personal list is still used.
 
-   If the check says it cannot run the leak scanner, the scanner's folder is
-   not on the search path. Set it as above and run the check again.
+   **If the check stops before it scans** (exit code 2, one sentence), the
+   sentence says which of these it is:
+
+   - "Start the check from outside the folders it checks": PowerShell is
+     inside the program folder or the setup folder. Change to your copy of
+     the repository and run it again.
+   - "PYTHONPATH has an empty or relative entry": set `PYTHONPATH` to the
+     scanner's full folder path only, as above.
+   - "The leak scanner cannot be run: Python cannot find the 'leakguard'
+     module": the scanner's folder is not on the search path. Set it as
+     above.
+   - "The leak scanner cannot be run: a separate Python ... could not load
+     it": the scanner is found but fails to start. Run it on its own (below)
+     to see its error.
+   - "The leak scanner cannot be run safely": the scanner found is not the
+     version this check was written for. Check which copy is on the search
+     path.
+   - A line ending in "is not a folder": one of the two folder paths is
+     wrong.
 4. **Read the result.** All three of these must hold before you publish:
    - The last line is "Nothing left to judge".
    - The setup file's SHA-256 digest the check printed is the same as the
@@ -203,13 +260,21 @@ Do all four parts. If any part does not match, do not publish.
    - You ran the check on the files of the attempt named in the draft's notes.
 
    If the last line says that findings need your judgment, do not publish.
-   Look at each line marked "NOT ACCEPTED". For a finding in a file, run the
-   scanner on its own over that folder to see the masked text and the file
-   (from the scanner's own folder):
+   Look at each line marked "NOT ACCEPTED". To see the masked text of a
+   finding, run the scanner on its own over that folder, the way the check
+   runs it. Open a new PowerShell window for this, outside the folders being
+   checked, and close it afterwards, because these lines change your home
+   folder setting for that window:
 
    ```
-   python -m leakguard scan --tree "<the folder>"
+   $env:L2GUARD_PERSONAL = "<the full path of your personal list>"
+   $env:USERPROFILE = "<a new, empty folder>"
+   $env:PYTHONPATH = "<the leak scanner's folder>"
+   python -P -m leakguard scan --tree "<the folder>"
    ```
+
+   Running the scanner without the first two lines uses your machine's own
+   scanner settings, and may show less than the check saw.
 
    Find out where the finding comes from and fix it in the source. A finding
    in the program file or under `_internal\streammedic` is always real. Then

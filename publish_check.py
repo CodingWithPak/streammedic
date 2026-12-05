@@ -2,35 +2,61 @@
 
     python publish_check.py <installed folder> <setup folder>
 
+What it is for, and what it is not (the same sentences as ``SCOPE``, which
+the command prints and the release guide repeats):
+
+This check catches an accident: something of yours in a build made from
+the project's own public source on GitHub's machine. It is not a defence
+against a build made to hide something.
+
+It does not open the compressed contents of the setup file (searched as
+raw bytes only), read alternate data streams, or notice a file changed
+while it runs. It prints file names, never the text inside a file.
+
+Files the scanner can only search as raw bytes (program files, and
+archives such as zip files, which it does not open) get a search for
+home-folder paths and personal-list words only, in two text encodings
+(UTF-8 and UTF-16). The check counts them; it does not open them either.
+
+"Nothing left to judge" means the scanner found nothing beyond the two
+expected kinds, not that the build is proven clean.
+
 ``<installed folder>`` is the unpacked ``program-folder-attempt-<N>``
 artifact: what the installer put on GitHub's machine. ``<setup folder>``
-holds only the setup file and its ``.sha256`` file, as downloaded from the
-draft release. The leak scanner (the owner's own tool, ``leakguard``) must
-be importable, for example with its folder on ``PYTHONPATH``.
+holds only the installer, under the name the build gives it, and its
+``.sha256`` file, as downloaded from the draft release. The leak scanner
+(the owner's own tool, ``leakguard``) must be importable, for example with
+its folder on ``PYTHONPATH``; the command prints the folder it was loaded
+from.
 
 The command runs the scanner on both folders, judges every finding by the
 two rules below, compares the setup file with its ``.sha256`` file, and
 ends with "Nothing left to judge" (exit code 0) or "N finding(s) need your
-judgment" (exit code 1). Without the scanner it says so and exits 2.
+judgment" (exit code 1). When the scanner cannot be loaded it says why in
+one sentence and exits 2.
 
 A finding is accepted only in these two cases, each proven on the bytes at
 hand on every run:
 
 1. The uninstall log, ``unins000.dat`` at the top of the installed folder:
-   every finding there is a home-folder path, and the only account name
-   that follows ``Users\\`` (or ``home/``) anywhere in the file, read as
-   single-byte text and as UTF-16 in both byte orders, is GitHub's build
-   account.
+   every finding there is a home-folder path, and every folder name that
+   follows ``Users\\`` (or ``home/``) anywhere in the file, up to the next
+   path separator and read as single-byte text and as UTF-16 in both byte
+   orders, is GitHub's build account (in any letter case: Windows does
+   not tell account names apart by case).
 2. Qt's own files, under ``_internal\\PySide6`` or ``_internal\\shiboken6``:
    the file has the same SHA-256 as the same file of the package installed
    in this environment, that copy still matches the package's own record,
-   and the package (and PySide6 or shiboken6 itself) is at the version
-   pinned in ``requirements/``.
+   and the package whose record lists the file is, by the name and version
+   in that same record, at the version pinned in ``requirements/`` (and
+   PySide6 or shiboken6 itself is at its pin).
 
 Everything else is not accepted: any other file, anything in the setup
 folder, a line of the scanner's report that is not in its known form, a
-report that does not add up, and a file the scanner stopped searching
-early unless one of the two rules, which read the whole file, accepts it.
+report that does not add up, a file in the scanner's list of files
+searched as raw bytes that the command's own walk of the folder did not
+find, and a file the scanner stopped searching early unless one of the
+two rules, which read the whole file, accepts it.
 The command prints file names, check names and its verdicts; it never
 prints the text a finding matched.
 
@@ -73,12 +99,43 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from buildtools.facts import FACTS_FILE  # noqa: E402
+from build_installer import installer_name  # noqa: E402
+from buildtools.facts import FACTS_FILE, read_facts  # noqa: E402
+
+# What the check is for and what it does not look at. Printed before the
+# last line; the module docstring and docs/RELEASING.md say the same (a
+# test holds all three to these sentences).
+SCOPE = (
+    "This check catches an accident: something of yours in a build made"
+    " from the project's own public source on GitHub's machine. It is not"
+    " a defence against a build made to hide something.",
+    "It does not open the compressed contents of the setup file (searched"
+    " as raw bytes only), read alternate data streams, or notice a file"
+    " changed while it runs. It prints file names, never the text inside"
+    " a file.",
+    "Files the scanner can only search as raw bytes (program files, and"
+    " archives such as zip files, which it does not open) get a search for"
+    " home-folder paths and personal-list words only, in two text encodings"
+    " (UTF-8 and UTF-16). The check counts them; it does not open them"
+    " either.",
+    '"Nothing left to judge" means the scanner found nothing beyond the'
+    " two expected kinds, not that the build is proven clean.",
+)
 
 SCANNER = "leakguard"
+# Run in a separate Python: prints the folder that holds the scanner's
+# package, the one on the search path.
+WHERE_IS_SCANNER = (
+    "import os, leakguard; print(os.path.dirname(os.path.dirname("
+    "os.path.abspath(leakguard.__file__))))"
+)
 NO_SCANNER = (
     "The leak scanner cannot be run: Python cannot find the 'leakguard'"
     " module, so put the scanner's folder on PYTHONPATH and run this again."
+)
+NO_SCANNER_CHILD = (
+    "The leak scanner cannot be run: a separate Python, started the way"
+    " the scan is started, could not load it."
 )
 NO_SCANNER_PARTS = (
     "The leak scanner cannot be run safely: its 'personal_list' or"
@@ -139,14 +196,11 @@ BASELINE_USED = re.compile(r"[0-9]+ accepted by \.leakguard-baseline\.")
 CANNOT_CHECK = "leakguard: CANNOT CHECK PROPERLY, so this is blocked:"
 CANNOT_CHECK_DETAIL = re.compile(r"  - .*|    fix: .*")
 
-# An account name after a home-folder root. The name is read with the
-# scanner's own character class for ``path.user_home`` (leakguard/checks/
-# paths.py, ``_NAME``), but may be empty, so that anything after the root
-# other than a plain name (a control character, a character Windows does
-# not allow in a name) is a name that is not the build account.
-ACCOUNT = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])(?:users|home)[\\/]+([^\\/\s\"'<>:*?|`]*)"
-)
+# The whole folder name after a home-folder root, up to the next path
+# separator. It is not cut at a space, a tab or a control character, as
+# the scanner's own name pattern is (leakguard/checks/paths.py, ``_NAME``),
+# so ``runneradmin Smith`` is read whole and is not the build account.
+ACCOUNT = re.compile(r"(?i)(?<![A-Za-z0-9_])(?:users|home)[\\/]+([^\\/]*)")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s\\;]+)", re.MULTILINE)
 
 
@@ -167,6 +221,9 @@ class ScanReport:
     unreadable: int = 0
     raw_only: int = 0
     cut_short: list[str] = field(default_factory=list)
+    # Every file in the raw-bytes list, as the scanner wrote it (without
+    # the note on a cut-short one).
+    raw_files: list[str] = field(default_factory=list)
     failure: str | None = None
 
 
@@ -228,8 +285,12 @@ def parse_report(text: str, exit_code: int) -> ScanReport:
         ):
             scan.raw_only += 1
             scan.cut_short.append(found[1])
-        elif tally.raw_declared is not None and RAW_ONLY_FILE.fullmatch(line):
+            scan.raw_files.append(found[1])
+        elif tally.raw_declared is not None and (
+            found := RAW_ONLY_FILE.fullmatch(line)
+        ):
             scan.raw_only += 1
+            scan.raw_files.append(found[1])
         elif found := BLOCKED.fullmatch(line):
             tally.declared = int(found[1]) if tally.declared is None else -1
         elif CLEAN.fullmatch(line):
@@ -316,10 +377,12 @@ def scanner_environment(personal, home: Path) -> dict[str, str]:
     the scanner finds no machine settings file there. The personal list's
     path is worked out first, by the scanner's own code in the owner's
     environment, and passed in the variable the scanner reads, so the list
-    stays in effect. The list itself is never opened here.
+    stays in effect. A relative path is made absolute against the folder
+    the check was started in, because the scanner runs from another one.
+    The list itself is never opened here.
     """
     environment = dict(os.environ, PYTHONIOENCODING="utf-8")
-    environment[personal.ENV_VAR] = str(personal.list_path())
+    environment[personal.ENV_VAR] = os.path.abspath(personal.list_path())
     environment["USERPROFILE"] = str(home)
     environment["HOME"] = str(home)
     return environment
@@ -353,10 +416,35 @@ def run_scanner(folder: Path, workdir: Path, environment=None) -> ScanReport:
     return parse_report(done.stdout, done.returncode)
 
 
-def scanner_inputs(folder: Path) -> list[tuple[str, str]]:
-    """Everything in ``folder`` that could change what the scanner reports,
-    as (path inside the folder, reason), found before it is scanned."""
-    found = []
+def scanner_folder(workdir: Path, environment) -> str | None:
+    """The folder the scanner is loaded from, as a separate Python run
+    with the same options and environment as the scan finds it, or None
+    when it cannot be loaded there."""
+    try:
+        done = subprocess.run(
+            [sys.executable, "-P", "-c", WHERE_IS_SCANNER],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=environment,
+            cwd=workdir,
+            timeout=SCAN_LIMIT,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    lines = done.stdout.splitlines()
+    return lines[0] if done.returncode == 0 and len(lines) == 1 else None
+
+
+def walk_folder(folder: Path) -> tuple[list[tuple[str, str]], set[str]]:
+    """Walk ``folder`` before it is scanned.
+
+    Returns everything in it that could change what the scanner reports,
+    as (path inside the folder, reason), and every file path found, in the
+    form the scanner writes them.
+    """
+    found, files = [], set()
     pending = [folder]
     while pending:
         with os.scandir(pending.pop()) as entries:
@@ -371,7 +459,9 @@ def scanner_inputs(folder: Path) -> list[tuple[str, str]]:
                     found.append((where, GIT_REASON))
                 elif entry.is_dir(follow_symlinks=False):
                     pending.append(Path(entry.path))
-    return sorted(found)
+                else:
+                    files.add(where)
+    return sorted(found), files
 
 
 # The rules.
@@ -379,14 +469,30 @@ def scanner_inputs(folder: Path) -> list[tuple[str, str]]:
 
 def account_names(data: bytes) -> set[str]:
     """Every account name after a home-folder root in ``data``, read as
-    single-byte text and as UTF-16 in both byte orders and alignments."""
-    texts = [data.decode("latin-1")]
+    single-byte text, as UTF-8 and as UTF-16 in both byte orders and
+    alignments.
+
+    The UTF-8 reading matters because a letter written in more than one
+    byte can still match ``users`` without regard to case (the long s,
+    U+017F, matches ``s``), as it does in the scanner.
+    """
+    texts = [data.decode("latin-1"), data.decode("utf-8", "replace")]
     for codec in ("utf-16-le", "utf-16-be"):
         for start in (0, 1):
             piece = data[start:]
             piece = piece[: len(piece) // 2 * 2]
             texts.append(piece.decode(codec, "replace"))
     return {name for text in texts for name in ACCOUNT.findall(text)}
+
+
+def is_build_account(name: str) -> bool:
+    """True when the whole folder name is GitHub's build account.
+
+    Windows does not tell account names (or the folders under ``Users``)
+    apart by letter case, so another case of the same name is the same
+    account.
+    """
+    return name.lower() == BUILD_ACCOUNT
 
 
 def judge_uninstall_log(path: Path, checks: set[str]) -> Verdict:
@@ -396,7 +502,7 @@ def judge_uninstall_log(path: Path, checks: set[str]) -> Verdict:
     names = account_names(path.read_bytes())
     if not names:
         return Verdict(False, "no account name could be read in the file")
-    others = names - {BUILD_ACCOUNT}
+    others = {name for name in names if not is_build_account(name)}
     if others:
         return Verdict(
             False,
@@ -431,7 +537,8 @@ def record_digest(entry) -> str | None:
 
 def owners_of(folder: str, relative: str, pins: dict[str, str]) -> list:
     """The installed, pinned packages whose record lists ``relative``
-    (a path such as ``PySide6/Qt6Core.dll``), with the record entry."""
+    (a path such as ``PySide6/Qt6Core.dll``): each as the pinned name it
+    was found under, the distribution, and the record entry."""
     family = QT_FOLDERS[folder]
     found = []
     for name in sorted(pins):
@@ -440,8 +547,22 @@ def owners_of(folder: str, relative: str, pins: dict[str, str]) -> list:
         distribution = installed(name)
         for entry in (distribution.files or []) if distribution else []:
             if entry.as_posix() == relative:
-                found.append((distribution, entry))
+                found.append((name, distribution, entry))
     return found
+
+
+def record_problem(name: str, distribution, pins: dict[str, str]):
+    """A sentence when the distribution found under pinned ``name`` does
+    not, by its own metadata, carry that name at its pinned version."""
+    named = canonical(distribution.metadata["Name"] or "")
+    if named != name:
+        return f"the package found as {name} names itself {named}"
+    if distribution.version != pins[name]:
+        return (
+            f"the installed {name} is version {distribution.version},"
+            f" not the pinned {pins[name]}"
+        )
+    return None
 
 
 def version_problem(name: str, pins: dict[str, str]) -> str | None:
@@ -471,9 +592,9 @@ def judge_qt_file(path: Path, parts: tuple[str, ...]) -> Verdict:
         return Verdict(False, "no counterpart in the installed package")
     if len(owners) > 1:
         return Verdict(False, "more than one installed package holds it")
-    distribution, entry = owners[0]
-    name = canonical(distribution.metadata["Name"])
-    problem = version_problem(name, pins)
+    # The name, the version and the bytes all come from this one record.
+    name, distribution, entry = owners[0]
+    problem = record_problem(name, distribution, pins)
     if problem:
         return Verdict(False, problem)
     counterpart = Path(distribution.locate_file(entry))
@@ -539,11 +660,12 @@ def by_file(findings: list[Finding]) -> dict[str, list[Finding]]:
     return grouped
 
 
-def judge_folder(title: str, scan: ScanReport, judge) -> int:
+def judge_folder(title: str, scan: ScanReport, judge, found: set[str]) -> int:
     """Print the verdicts for one folder; return how many need judgment.
 
     ``judge`` takes a file's path and its set of check names and returns
-    a ``Verdict``.
+    a ``Verdict``. ``found`` holds every file path the check's own walk of
+    the folder found.
     """
     files = by_file(scan.findings)
     if scan.findings:
@@ -564,9 +686,17 @@ def judge_folder(title: str, scan: ScanReport, judge) -> int:
         )
         if not verdict.accepted:
             left += len(findings)
+    for where in scan.raw_files:
+        if where not in found:
+            print(
+                f"  {where}: NOT ACCEPTED: the scanner lists it among the"
+                " files searched as raw bytes, but the check found no such"
+                " file"
+            )
+            left += 1
     for where in scan.cut_short:
-        if where in files:
-            continue  # judged above, by a rule that reads the whole file
+        if where in files or where not in found:
+            continue  # judged above
         # No finding, but the search stopped early: only a rule that reads
         # the whole file itself can accept it.
         verdict = judge(where, {HOME_CHECK})
@@ -588,7 +718,10 @@ def judge_folder(title: str, scan: ScanReport, judge) -> int:
         print(f"  The scan itself - NOT ACCEPTED: {scan.failure}")
         left += 1
     if scan.raw_only:
-        print(f"  The scanner searched {scan.raw_only} file(s) as raw bytes.")
+        print(
+            f"  The scanner searched {scan.raw_only} file(s) as raw bytes,"
+            " without opening them."
+        )
     return left
 
 
@@ -603,36 +736,46 @@ def refuse_folder(title: str, inputs: list[tuple[str, str]]) -> int:
     return len(inputs)
 
 
-def check_folder(title, folder, judge, workdir, environment) -> int:
+def check_folder(title, folder, judge, workdir, environment):
     """Walk ``folder`` first, then scan and judge it if nothing in it could
-    change the scanner's result; return how many need judgment."""
-    inputs = scanner_inputs(folder)
-    if inputs:
-        return refuse_folder(title, inputs)
-    return judge_folder(
-        title, run_scanner(folder, workdir, environment), judge
-    )
+    change the scanner's result.
 
-
-def check_setup_digest(folder: Path) -> tuple[str | None, str | None]:
-    """The setup file's SHA-256 digest, and a sentence when the folder is
-    not exactly the setup file and a ``.sha256`` file that agrees with it.
-
-    The digest is None when there is no single setup file to work it out.
+    Returns how many need judgment, and whether the folder was refused.
     """
-    entries = sorted(folder.iterdir())
-    sums = [entry for entry in entries if entry.name.endswith(".sha256")]
-    others = [entry for entry in entries if entry not in sums]
-    if len(entries) != 2 or len(sums) != 1 or not others[0].is_file():
-        return None, (
-            "the folder must hold only the setup file and its .sha256 file"
-        )
-    setup, checksum = others[0], sums[0]
-    digest = sha256_of(setup)
-    if checksum.name != setup.name + ".sha256":
-        return digest, "the .sha256 file is not named after the setup file"
-    written = checksum.read_text(encoding="ascii", errors="replace").strip()
-    if written != f"{digest}  {setup.name}":
+    inputs, found = walk_folder(folder)
+    if inputs:
+        return refuse_folder(title, inputs), True
+    scan = run_scanner(folder, workdir, environment)
+    return judge_folder(title, scan, judge, found), False
+
+
+def plain_file(path: Path) -> bool:
+    return path.is_file() and not path.is_symlink()
+
+
+def check_setup_digest(
+    folder: Path, name: str
+) -> tuple[str | None, str | None]:
+    """The setup file's SHA-256 digest, and a sentence when the folder is
+    not exactly the installer called ``name`` and its ``.sha256`` file,
+    both plain files, agreeing with each other.
+
+    The digest is None when it could not be worked out.
+    """
+    setup, checksum = folder / name, folder / (name + ".sha256")
+    try:
+        entries = {entry.name for entry in folder.iterdir()}
+        if entries != {setup.name, checksum.name}:
+            return None, (
+                f"the folder must hold only {name} and {checksum.name}"
+            )
+        if not (plain_file(setup) and plain_file(checksum)):
+            return None, f"{name} and {checksum.name} must be plain files"
+        digest = sha256_of(setup)
+        written = checksum.read_bytes().decode("ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None, "the setup file or its .sha256 file could not be read"
+    if written != f"{digest}  {name}":
         return digest, (
             "the setup file's SHA-256 does not match its .sha256 file"
         )
@@ -653,6 +796,10 @@ def main(argv=None) -> int:
     parser.add_argument("installed", type=folder_argument)
     parser.add_argument("setup", type=folder_argument)
     args = parser.parse_args(argv)
+    problem = start_problem(args.installed, args.setup)
+    if problem:
+        print(problem)
+        return 2
     if not scanner_available():
         print(NO_SCANNER)
         return 2
@@ -662,6 +809,41 @@ def main(argv=None) -> int:
         return 2
     with tempfile.TemporaryDirectory(prefix="publish-check-") as scratch:
         return check_release(args.installed, args.setup, parts, Path(scratch))
+
+
+def start_problem(installed_folder: Path, setup_folder: Path) -> str | None:
+    """A sentence when the check is started in a way that could let a
+    folder of the moment stand in for the real scanner, else None."""
+    here = Path.cwd().resolve()
+    for folder in (installed_folder, setup_folder):
+        if here == folder or here.is_relative_to(folder):
+            return (
+                "Start the check from outside the folders it checks: it was"
+                " started inside one of them."
+            )
+    entries = os.environ.get("PYTHONPATH", "").split(os.pathsep)
+    if "PYTHONPATH" in os.environ and any(
+        not entry or not os.path.isabs(entry) for entry in entries
+    ):
+        return (
+            "PYTHONPATH has an empty or relative entry, which would put the"
+            " folder of the moment ahead of the scanner; use full paths only."
+        )
+    return None
+
+
+def report_setup_digest(setup_folder: Path) -> int:
+    """Print the setup file's digest and whether its ``.sha256`` agrees;
+    return 1 when it needs judgment, else 0."""
+    name = installer_name(read_facts(ROOT))
+    digest, problem = check_setup_digest(setup_folder, name)
+    if digest:
+        print(f"The setup file's SHA-256 digest: {digest}")
+    if problem:
+        print(f"The setup file's digest - NOT ACCEPTED: {problem}.")
+        return 1
+    print("The setup file's SHA-256 matches its .sha256 file.")
+    return 0
 
 
 def check_release(installed_folder, setup_folder, parts, scratch) -> int:
@@ -677,6 +859,11 @@ def check_release(installed_folder, setup_folder, parts, scratch) -> int:
             " runs with an empty home folder of its own."
         )
     environment = scanner_environment(personal, home)
+    loaded_from = scanner_folder(workdir, environment)
+    if loaded_from is None:
+        print(NO_SCANNER_CHILD)
+        return 2
+    print(f"The leak scanner was loaded from: {loaded_from}")
     program = read_display_name() + ".exe"
 
     def judge_installed(where, checks):
@@ -687,28 +874,27 @@ def check_release(installed_folder, setup_folder, parts, scratch) -> int:
             False, "nothing in the setup file's folder is ever accepted"
         )
 
-    left = check_folder(
+    left, _ = check_folder(
         "The installed folder",
         installed_folder,
         judge_installed,
         workdir,
         environment,
     )
-    left += check_folder(
+    setup_left, refused = check_folder(
         "The setup file's folder",
         setup_folder,
         judge_setup,
         workdir,
         environment,
     )
-    digest, problem = check_setup_digest(setup_folder)
-    if digest:
-        print(f"The setup file's SHA-256 digest: {digest}")
-    if problem:
-        print(f"The setup file's digest - NOT ACCEPTED: {problem}.")
-        left += 1
+    left += setup_left
+    if refused:
+        print("The setup file was not read: its folder was not scanned.")
     else:
-        print("The setup file's SHA-256 matches its .sha256 file.")
+        left += report_setup_digest(setup_folder)
+    for line in SCOPE:
+        print(line)
     if left:
         print(f"{left} finding(s) need your judgment")
         return 1

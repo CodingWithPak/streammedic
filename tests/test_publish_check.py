@@ -14,15 +14,19 @@ import json
 import os
 import subprocess
 import sys
-
-import pytest
 from pathlib import Path
 
+import pytest
+
 import publish_check
+from build_installer import installer_name
+from buildtools.facts import read_facts
 from test_start_route import ROOT
 
 SCRIPT = ROOT / "publish_check.py"
 PINS = publish_check.read_pins(ROOT)
+# The installer's name as the build gives it, never typed here.
+SETUP_NAME = installer_name(read_facts(ROOT))
 ESSENTIALS = "pyside6-essentials"
 MASKED_HOME = '"C:\\Users\\******"'
 PERSONAL = '"[personal]"'
@@ -122,12 +126,17 @@ def record_hash(data):
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def write_distribution(site, name, version, files):
-    """A stand-in installed package: its files and its dist-info."""
+def write_distribution(site, name, version, files, metadata_name=None):
+    """A stand-in installed package: its files and its dist-info.
+
+    ``metadata_name`` writes another package's name inside the metadata
+    than the one the dist-info folder carries.
+    """
     info = site / f"{name}-{version}.dist-info"
     info.mkdir(parents=True, exist_ok=True)
+    named = metadata_name or name
     (info / "METADATA").write_text(
-        f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+        f"Metadata-Version: 2.1\nName: {named}\nVersion: {version}\n"
     )
     rows = []
     for relative, data in files.items():
@@ -179,6 +188,7 @@ class Release:
         self.digest_line = None
         self.raw_only = ("unins000.dat",)
         self.owner_home = tmp_path / "owner"
+        self.metadata_names = {}
         self.program_name = publish_check.read_display_name(ROOT) + ".exe"
 
     def build(self):
@@ -204,13 +214,19 @@ class Release:
                 for relative, data in self.qt_package.items()
                 if top and relative.startswith(top)
             }
-            write_distribution(self.site, name, self.versions[key], files)
+            write_distribution(
+                self.site,
+                name,
+                self.versions[key],
+                files,
+                self.metadata_names.get(key),
+            )
         self.setup.mkdir(exist_ok=True)
-        installer = self.setup / "Program-Setup.exe"
+        installer = self.setup / SETUP_NAME
         installer.write_bytes(b"MZ setup")
         digest = hashlib.sha256(installer.read_bytes()).hexdigest()
         line = self.digest_line or f"{digest}  {installer.name}"
-        (self.setup / "Program-Setup.exe.sha256").write_text(line + "\n")
+        (self.setup / (SETUP_NAME + ".sha256")).write_text(line + "\n")
         package = self.standin / "leakguard"
         package.mkdir(parents=True, exist_ok=True)
         (package / "__init__.py").write_text("")
@@ -236,16 +252,18 @@ class Release:
         self.build()
         return self.run_only(scanner)
 
-    def run_only(self, scanner=True):
+    def run_only(self, scanner=True, extra_env=None):
         """Run the command on the folders as they are on disk."""
         paths = [str(self.standin)] if scanner else []
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join([*paths, str(self.site)])
+        env.update(extra_env or {})
         env["PYTHONIOENCODING"] = "utf-8"
         # The owner's own home folder, as the scanner would see it.
         self.owner_home.mkdir(exist_ok=True)
         env["USERPROFILE"] = str(self.owner_home)
-        env.pop("L2GUARD_PERSONAL", None)
+        if "L2GUARD_PERSONAL" not in (extra_env or {}):
+            env.pop("L2GUARD_PERSONAL", None)
         done = subprocess.run(
             [sys.executable, "-P", str(SCRIPT)]
             + [str(self.installed), str(self.setup)],
@@ -276,7 +294,7 @@ def assert_needs_judgment(code, output, path):
     assert (
         output.rstrip().splitlines()[-1].endswith("need your judgment")
     ), output
-    assert "Nothing left to judge" not in output
+    assert output.rstrip().splitlines()[-1] != "Nothing left to judge"
 
 
 # The first release, as it was: everything is accepted.
@@ -288,7 +306,7 @@ def test_the_first_releases_111_findings_are_all_accepted(release):
     assert output.rstrip().splitlines()[-1] == "Nothing left to judge"
     assert "NOT ACCEPTED" not in output
     assert "111 finding(s)" in output
-    setup = release.setup / "Program-Setup.exe"
+    setup = release.setup / SETUP_NAME
     digest = hashlib.sha256(setup.read_bytes()).hexdigest()
     assert f"The setup file's SHA-256 digest: {digest}" in output
     log = verdict_line(output, "unins000.dat")
@@ -454,9 +472,9 @@ def test_a_finding_in_the_programs_own_code_is_not_accepted(release):
 
 
 def test_a_finding_in_the_setup_folder_is_not_accepted(release):
-    release.setup_out = (report([finding("Program-Setup.exe")], ()), 1)
+    release.setup_out = (report([finding(SETUP_NAME)], ()), 1)
     code, output = release.run()
-    assert_needs_judgment(code, output, "Program-Setup.exe")
+    assert_needs_judgment(code, output, SETUP_NAME)
 
 
 def test_a_line_in_another_format_is_not_accepted(release):
@@ -502,7 +520,7 @@ def test_the_scanner_failing_with_no_finding_lines_is_not_accepted(release):
 
 
 def test_a_checksum_that_does_not_match_is_not_accepted(release):
-    release.digest_line = "0" * 64 + "  Program-Setup.exe"
+    release.digest_line = "0" * 64 + "  " + SETUP_NAME
     code, output = release.run()
     assert code == 1, output
     assert "does not match" in output
@@ -524,7 +542,7 @@ def test_the_matched_text_is_never_printed(release):
         finding(release.program_name, text=f'"{marker}"', detail=marker)
     )
     release.setup_out = (
-        report([finding("Program-Setup.exe", text=f'"{marker}"')], ()),
+        report([finding(SETUP_NAME, text=f'"{marker}"')], ()),
         1,
     )
     code, output = release.run()
@@ -740,17 +758,58 @@ def test_a_cut_short_log_with_a_second_account_is_not_accepted(release):
     assert_needs_judgment(*release.run(), "unins000.dat")
 
 
-@pytest.mark.parametrize("code_point", [0x00, 0x01, 0x1F, 0x7F])
-@pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le"])
-def test_a_control_character_beside_an_account_name_is_not_accepted(
+CONTROL_CHARACTERS = [0x00, 0x01, 0x09, 0x1F, 0x7F]
+ENCODINGS = ["utf-8", "utf-16-le"]
+
+
+@pytest.mark.parametrize("code_point", CONTROL_CHARACTERS)
+@pytest.mark.parametrize("encoding", ENCODINGS)
+def test_a_control_character_before_an_account_name_is_not_accepted(
     release, code_point, encoding
 ):
-    character = chr(code_point)
-    for text in (
-        "C:" + BACKSLASH + "Users" + BACKSLASH + character + OTHER_ACCOUNT,
-        "C:" + BACKSLASH + "Users" + BACKSLASH + "runneradmin" + character,
-    ):
-        release.log += b"\0" + text.encode(encoding)
+    release.log += b"\0" + home_path(chr(code_point) + OTHER_ACCOUNT).encode(
+        encoding
+    )
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+@pytest.mark.parametrize("code_point", CONTROL_CHARACTERS)
+@pytest.mark.parametrize("encoding", ENCODINGS)
+def test_a_control_character_after_the_build_account_is_not_accepted(
+    release, code_point, encoding
+):
+    folder = "runneradmin" + chr(code_point) + "more"
+    release.log += b"\0" + home_path(folder).encode(encoding)
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+@pytest.mark.parametrize(
+    "folder", ["runneradmin Smith", "runneradmin\tmore text", "runneradmin2"]
+)
+@pytest.mark.parametrize("encoding", ENCODINGS)
+def test_a_folder_that_only_begins_with_the_build_account_is_not_accepted(
+    release, folder, encoding
+):
+    release.log += b"\0" + home_path(folder).encode(encoding)
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+@pytest.mark.parametrize("encoding", ENCODINGS)
+def test_another_letter_case_of_the_build_account_is_accepted(
+    release, encoding
+):
+    # Windows compares account and folder names without regard to letter
+    # case, so this is the same account.
+    release.log += b"\0" + home_path("Runneradmin").encode(encoding)
+    code, output = release.run()
+    assert code == 0, output
+
+
+@pytest.mark.parametrize("folder", ["RUNNERADMİN", "runneradmın"])
+def test_a_non_ascii_look_alike_of_the_build_account_is_not_accepted(
+    release, folder
+):
+    release.log += b"\0" + home_path(folder).encode("utf-16-le")
     assert_needs_judgment(*release.run(), "unins000.dat")
 
 
@@ -765,3 +824,206 @@ def test_account_names_reads_a_name_as_the_scanner_does(character):
     data = BACKSLASH.join(["C:", "Users", character + "x", "y"]).encode()
     assert publish_check.account_names(data) != {"runneradmin"}
     assert publish_check.account_names(data)
+
+
+# Ticket 55: the narrowed check.
+
+
+def test_the_version_is_checked_on_the_package_that_holds_the_bytes(
+    release,
+):
+    # The folder that holds the Qt files is named for PySide6_Essentials,
+    # but its metadata names another, pinned package, at a version that
+    # is not the pin of either.
+    release.metadata_names[ESSENTIALS] = "PySide6_Addons"
+    release.versions[ESSENTIALS] = PINS[ESSENTIALS] + "9"
+    code, output = release.run()
+    assert_needs_judgment(code, output, "_internal/PySide6/Qt6Core.dll")
+
+
+def test_a_package_whose_metadata_names_another_is_not_accepted(release):
+    release.metadata_names[ESSENTIALS] = "PySide6_Addons"
+    code, output = release.run()
+    assert_needs_judgment(code, output, "_internal/PySide6/Qt6Core.dll")
+
+
+@pytest.mark.parametrize("entry", ["ghost.dll", "ghost.dll" + CUT_SHORT])
+def test_a_raw_bytes_file_the_check_did_not_find_is_not_accepted(
+    release, entry
+):
+    release.raw_only = ("unins000.dat", entry)
+    code, output = release.run()
+    assert_needs_judgment(code, output, "ghost.dll")
+
+
+def test_it_names_the_folder_the_scanner_was_loaded_from(release):
+    code, output = release.run()
+    assert code == 0, output
+    lines = [
+        line
+        for line in output.splitlines()
+        if line.startswith("The leak scanner was loaded from: ")
+    ]
+    assert len(lines) == 1, output
+    shown = lines[0].split(": ", 1)[1]
+    assert Path(shown).resolve() == release.standin.resolve()
+
+
+def test_a_refused_setup_folder_is_not_read_for_its_digest(release):
+    release.build()
+    (release.setup / ".leakguard.toml").write_text("x\n")
+    code, output = release.run_only()
+    assert code == 1, output
+    assert "SHA-256 digest:" not in output
+    assert output.rstrip().splitlines()[-1] == (
+        "1 finding(s) need your judgment"
+    )
+
+
+def test_a_relative_personal_list_path_is_made_absolute_first(release):
+    release.build()
+    code, output = release.run_only(
+        extra_env={"L2GUARD_PERSONAL": "relative-list.txt"}
+    )
+    assert code == 0, output
+    for folder in ("installed", "setup"):
+        seen = Path(release.seen(folder)["personal"])
+        assert seen == release.base / "relative-list.txt"
+
+
+def assert_digest_refused(code, output):
+    assert code == 1, output
+    assert "Traceback" not in output
+    assert "The setup file's digest - NOT ACCEPTED:" in output, output
+    assert output.rstrip().splitlines()[-1].endswith("need your judgment")
+
+
+def test_an_installer_under_another_name_is_not_accepted(release):
+    release.build()
+    for path in list(release.setup.iterdir()):
+        path.rename(path.with_name(path.name.replace(SETUP_NAME, "Other.exe")))
+    other = release.setup / "Other.exe"
+    digest = hashlib.sha256(other.read_bytes()).hexdigest()
+    (release.setup / "Other.exe.sha256").write_text(f"{digest}  Other.exe\n")
+    assert_digest_refused(*release.run_only())
+
+
+def test_a_checksum_that_is_a_folder_is_a_verdict_not_a_crash(release):
+    release.build()
+    checksum = release.setup / (SETUP_NAME + ".sha256")
+    checksum.unlink()
+    checksum.mkdir()
+    assert_digest_refused(*release.run_only())
+
+
+def test_an_installer_that_is_a_folder_is_a_verdict_not_a_crash(release):
+    release.build()
+    installer = release.setup / SETUP_NAME
+    installer.unlink()
+    installer.mkdir()
+    assert_digest_refused(*release.run_only())
+
+
+def test_an_extra_file_in_the_setup_folder_is_not_accepted(release):
+    release.build()
+    (release.setup / "notes.txt").write_text("x\n")
+    assert_digest_refused(*release.run_only())
+
+
+def test_it_states_its_scope_and_limits_before_its_last_line(release):
+    code, output = release.run()
+    lines = output.rstrip().splitlines()
+    scope = list(publish_check.SCOPE)
+    assert 3 <= len(scope) <= 4
+    assert lines[-1 - len(scope) : -1] == scope
+
+
+def flat(text):
+    return " ".join(text.split())
+
+
+def test_the_scope_is_said_the_same_way_in_the_docstring_and_the_guide():
+    guide = (ROOT / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+    for sentence in publish_check.SCOPE:
+        assert flat(sentence) in flat(publish_check.__doc__), sentence
+        assert flat(sentence) in flat(guide), sentence
+
+
+def test_the_scope_names_every_limit():
+    scope = flat(" ".join(publish_check.SCOPE))
+    for needle in (
+        "accident",
+        "public source",
+        "GitHub's machine",
+        "not a defence against a build made to hide something",
+        "compressed contents",
+        "raw bytes",
+        "alternate data streams",
+        "changed while",
+        "file names",
+        "never the text inside a file",
+        "raw bytes (program files, and archives such as zip files",
+        "home-folder paths and personal-list words only",
+        "it does not open them either",
+        '"Nothing left to judge"',
+        "not that the build is proven clean",
+    ):
+        assert needle in scope, needle
+
+
+# Ticket 55, the second verifier's additions.
+
+
+def test_a_long_s_in_users_written_in_utf8_is_read_as_users(release):
+    # U+017F matches "s" without regard to case, as it does in the scanner.
+    text = "C:" + BACKSLASH + "U" + chr(0x17F) + "ers" + BACKSLASH
+    release.log += b"\0" + (text + OTHER_ACCOUNT + BACKSLASH).encode()
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+def test_a_no_break_space_byte_after_the_build_account_is_not_accepted(
+    release,
+):
+    text = "C:" + BACKSLASH + "Users" + BACKSLASH
+    release.log += (
+        b"\0" + text.encode() + b"runneradmin\xa0" + OTHER_ACCOUNT.encode()
+    )
+    assert_needs_judgment(*release.run(), "unins000.dat")
+
+
+def test_it_refuses_to_start_inside_a_folder_it_checks(release):
+    release.build()
+    env = dict(os.environ, PYTHONPATH=str(release.standin))
+    done = subprocess.run(
+        [sys.executable, "-P", str(SCRIPT)]
+        + [str(release.installed), str(release.setup)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=release.installed / "_internal",
+        timeout=120,
+    )
+    assert done.returncode == 2, done.stdout
+    assert len(done.stdout.strip().splitlines()) == 1
+    assert "outside the folders it checks" in done.stdout
+
+
+@pytest.mark.parametrize("entry", ["", "relative-folder"])
+def test_it_refuses_an_empty_or_relative_python_path_entry(release, entry):
+    release.build()
+    paths = os.pathsep.join([str(release.standin), entry, str(release.site)])
+    code, output = release.run_only(extra_env={"PYTHONPATH": paths})
+    assert code == 2, output
+    assert len(output.strip().splitlines()) == 1
+    assert "PYTHONPATH" in output
+
+
+def test_it_counts_the_files_searched_as_raw_bytes_and_says_not_opened(
+    release,
+):
+    code, output = release.run()
+    assert (
+        "The scanner searched 1 file(s) as raw bytes, without opening them."
+        in output
+    )

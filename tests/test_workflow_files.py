@@ -748,8 +748,17 @@ class TestReleasingGuide:
             "never prints the text a finding matched",
             "Never change the check's rules",
             "the PySide6 or shiboken6 package",
-            "a file the scanner stopped searching early",
+            # A file whose search stopped early: what the tool really does.
+            "When the scanner stopped searching a file early",
+            "accepted only when one of the two rules above, which read the"
+            " whole file themselves, accepts it",
+            "a file the scanner lists that the check did not find",
             "not a plain account name",
+            "only begins with `runneradmin`",
+            "in any letter case",
+            "by the name and version in its own record",
+            "installer under the name the build gives it",
+            "the check does not read the setup file at all",
             # A settings or baseline file in either folder stops the check.
             "a settings file (.leakguard.toml)",
             "`.leakguard-baseline`",
@@ -772,3 +781,54 @@ class TestReleasingGuide:
         ):
             assert words in flat, words
             assert words in script, words
+
+    def test_it_describes_what_the_check_prints(self):
+        flat = " ".join(self.check_section().split())
+        for needle in (
+            "the folder the leak scanner was loaded from",
+            "the names of the checks that made them",
+            "it says how many other names there are",
+            "searched as raw bytes, without opening them",
+            "the four lines about what the check is for",
+        ):
+            assert needle in flat, needle
+        # It no longer promises a list of every account name.
+        assert "lists every account name" not in flat
+
+    def test_it_names_each_start_up_failure_by_the_checks_own_words(self):
+        import publish_check
+
+        flat = " ".join(self.check_section().split())
+        assert "exit code 2" in flat
+        for constant, opening in (
+            (
+                publish_check.NO_SCANNER,
+                "The leak scanner cannot be run: Python",
+            ),
+            (
+                publish_check.NO_SCANNER_CHILD,
+                "The leak scanner cannot be run: a separate Python",
+            ),
+            (
+                publish_check.NO_SCANNER_PARTS,
+                "The leak scanner cannot be run safely",
+            ),
+        ):
+            assert constant.startswith(opening), opening
+            assert opening in flat, opening
+        script = (ROOT / "publish_check.py").read_text(encoding="utf-8")
+        for words in (
+            "Start the check from outside the folders it checks",
+            "PYTHONPATH has an empty or relative entry",
+            "is not a folder",
+        ):
+            assert words in " ".join(script.split()), words
+            assert words in flat, words
+
+    def test_its_diagnostic_command_keeps_the_checks_isolation(self):
+        section = self.check_section()
+        flat = " ".join(section.split())
+        assert '$env:USERPROFILE = "<a new, empty folder>"' in section
+        assert "$env:L2GUARD_PERSONAL" in section
+        assert 'python -P -m leakguard scan --tree "<the folder>"' in section
+        assert "may show less than the check saw" in flat
