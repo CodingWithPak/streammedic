@@ -764,11 +764,14 @@ class TestReleasingGuide:
             "`.leakguard-baseline`",
             "in any letter case, in any subfolder",
             "does not scan that folder",
+            # Any link or junction, to a file or a folder, is refused.
+            "a link or junction, to a file or a folder",
             "can hide a real finding",
         ):
             assert needle in flat, needle
         # The by-hand way of judging findings is gone, not kept beside it.
         assert "Accept these when" not in flat
+        assert "a link to another folder" not in flat
         assert "Get-FileHash" not in flat
 
     def test_it_quotes_the_checks_own_last_lines(self):
@@ -788,10 +791,14 @@ class TestReleasingGuide:
             "the folder the leak scanner was loaded from",
             "the names of the checks that made them",
             "it says how many other names there are",
-            "searched as raw bytes, without opening them",
+            "searched as raw bytes, without unpacking or decoding them",
             "the four lines about what the check is for",
+            # Two lines it prints only sometimes.
+            "a line saying your scanner's machine settings file was left out",
+            '"The setup file was not read"',
         ):
             assert needle in flat, needle
+        assert "without opening them" not in flat
         # It no longer promises a list of every account name.
         assert "lists every account name" not in flat
 

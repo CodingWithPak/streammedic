@@ -14,9 +14,9 @@ raw bytes only), read alternate data streams, or notice a file changed
 while it runs. It prints file names, never the text inside a file.
 
 Files the scanner can only search as raw bytes (program files, and
-archives such as zip files, which it does not open) get a search for
-home-folder paths and personal-list words only, in two text encodings
-(UTF-8 and UTF-16). The check counts them; it does not open them either.
+archives such as zip files) are not unpacked or decoded: they are searched
+as raw bytes for home-folder paths and personal-list words only, in two
+text encodings (UTF-8 and UTF-16). The check counts them.
 
 "Nothing left to judge" means the scanner found nothing beyond the two
 expected kinds, not that the build is proven clean.
@@ -114,10 +114,10 @@ SCOPE = (
     " changed while it runs. It prints file names, never the text inside"
     " a file.",
     "Files the scanner can only search as raw bytes (program files, and"
-    " archives such as zip files, which it does not open) get a search for"
-    " home-folder paths and personal-list words only, in two text encodings"
-    " (UTF-8 and UTF-16). The check counts them; it does not open them"
-    " either.",
+    " archives such as zip files) are not unpacked or decoded: they are"
+    " searched as raw bytes for home-folder paths and personal-list words"
+    " only, in two text encodings (UTF-8 and UTF-16). The check counts"
+    " them.",
     '"Nothing left to judge" means the scanner found nothing beyond the'
     " two expected kinds, not that the build is proven clean.",
 )
@@ -720,7 +720,7 @@ def judge_folder(title: str, scan: ScanReport, judge, found: set[str]) -> int:
     if scan.raw_only:
         print(
             f"  The scanner searched {scan.raw_only} file(s) as raw bytes,"
-            " without opening them."
+            " without unpacking or decoding them."
         )
     return left
 
@@ -782,20 +782,28 @@ def check_setup_digest(
     return digest, None
 
 
-def folder_argument(text: str) -> Path:
-    path = Path(text).resolve()
-    if not path.is_dir():
-        raise argparse.ArgumentTypeError(f"{text!r} is not a folder")
-    return path
+def folder_problem(*texts: str) -> str | None:
+    """One sentence for the first argument that is not a folder, else
+    None."""
+    for text in texts:
+        if not Path(text).is_dir():
+            return f"{text!r} is not a folder: give the path of a folder."
+    return None
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Scan a release before it is published."
     )
-    parser.add_argument("installed", type=folder_argument)
-    parser.add_argument("setup", type=folder_argument)
+    parser.add_argument("installed")
+    parser.add_argument("setup")
     args = parser.parse_args(argv)
+    problem = folder_problem(args.installed, args.setup)
+    if problem:
+        print(problem)
+        return 2
+    args.installed = Path(args.installed).resolve()
+    args.setup = Path(args.setup).resolve()
     problem = start_problem(args.installed, args.setup)
     if problem:
         print(problem)

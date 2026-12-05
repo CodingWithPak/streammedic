@@ -149,10 +149,9 @@ Do all four parts. If any part does not match, do not publish.
      raw bytes only), read alternate data streams, or notice a file changed
      while it runs. It prints file names, never the text inside a file.
    - Files the scanner can only search as raw bytes (program files, and
-     archives such as zip files, which it does not open) get a search for
-     home-folder paths and personal-list words only, in two text encodings
-     (UTF-8 and UTF-16). The check counts them; it does not open them
-     either.
+     archives such as zip files) are not unpacked or decoded: they are
+     searched as raw bytes for home-folder paths and personal-list words
+     only, in two text encodings (UTF-8 and UTF-16). The check counts them.
    - "Nothing left to judge" means the scanner found nothing beyond the two
      expected kinds, not that the build is proven clean.
 
@@ -161,6 +160,8 @@ Do all four parts. If any part does not match, do not publish.
    personal details that must never be inside a published program. The
    check prints, in this order:
 
+   - first, only when your scanner has a machine settings file, a line
+     saying your scanner's machine settings file was left out of this check;
    - the folder the leak scanner was loaded from. Make sure it is the copy
      of the scanner you mean;
    - for each folder, how many findings the scanner reported and in how many
@@ -170,9 +171,11 @@ Do all four parts. If any part does not match, do not publish.
      text a finding matched, and for the uninstall log it never prints an
      account name other than `runneradmin`: it says how many other names
      there are;
-   - how many files the scanner searched as raw bytes, without opening them;
+   - how many files the scanner searched as raw bytes, without unpacking or
+     decoding them;
    - the setup file's SHA-256 digest, and whether it matches the `.sha256`
-     file;
+     file; or, when the setup folder was not scanned, "The setup file was not
+     read" in place of both;
    - the four lines about what the check is for, as above;
    - last, either "Nothing left to judge" or the number of findings that
      need your judgment.
@@ -224,7 +227,8 @@ Do all four parts. If any part does not match, do not publish.
    either one can hide a real finding. So before scanning, the check looks
    through both folders. If it finds a file whose name starts with
    `.leakguard` (in any letter case, in any subfolder), a `.git` folder
-   (which the scanner does not look inside) or a link to another folder, it
+   (which the scanner does not look inside) or a link or junction, to a file
+   or a folder (which the scanner may not follow), it
    does not scan that folder: it names each item as NOT ACCEPTED and ends
    with findings that need your judgment. When that happens to the setup
    folder, the check does not read the setup file at all. Neither file
@@ -250,7 +254,7 @@ Do all four parts. If any part does not match, do not publish.
    - "The leak scanner cannot be run safely": the scanner found is not the
      version this check was written for. Check which copy is on the search
      path.
-   - A line ending in "is not a folder": one of the two folder paths is
+   - A line saying a path "is not a folder": that folder path is
      wrong.
 4. **Read the result.** All three of these must hold before you publish:
    - The last line is "Nothing left to judge".

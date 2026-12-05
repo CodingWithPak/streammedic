@@ -964,7 +964,8 @@ def test_the_scope_names_every_limit():
         "never the text inside a file",
         "raw bytes (program files, and archives such as zip files",
         "home-folder paths and personal-list words only",
-        "it does not open them either",
+        "are not unpacked or decoded",
+        "searched as raw bytes for home-folder paths and personal-list words",
         '"Nothing left to judge"',
         "not that the build is proven clean",
     ):
@@ -1024,6 +1025,31 @@ def test_it_counts_the_files_searched_as_raw_bytes_and_says_not_opened(
 ):
     code, output = release.run()
     assert (
-        "The scanner searched 1 file(s) as raw bytes, without opening them."
-        in output
+        "The scanner searched 1 file(s) as raw bytes, without unpacking or"
+        " decoding them." in output
     )
+
+
+@pytest.mark.parametrize("which", ["installed", "setup"])
+def test_a_folder_argument_that_is_not_a_folder_is_one_sentence(
+    release, which
+):
+    release.build()
+    missing = release.base / "no-such-folder"
+    folders = {"installed": release.installed, "setup": release.setup}
+    folders[which] = missing
+    env = dict(os.environ, PYTHONPATH=str(release.standin))
+    done = subprocess.run(
+        [sys.executable, "-P", str(SCRIPT)]
+        + [str(folders["installed"]), str(folders["setup"])],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=release.base,
+        timeout=120,
+    )
+    output = done.stdout + done.stderr
+    assert done.returncode == 2, output
+    assert len(output.strip().splitlines()) == 1, output
+    assert "is not a folder" in output and "usage" not in output
