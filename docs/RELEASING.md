@@ -123,60 +123,82 @@ Do all four parts. If any part does not match, do not publish.
 
    Either way, the commit must be the one on the run's summary page. Do this
    check again just before you press Publish.
-2. **Scan the installed program folder on your PC.** On the run page, download
-   the artifact named `program-folder-attempt-<N>`, where `<N>` is the run
-   attempt named in the draft's notes (the attempt of the build, which can be
-   lower than the number shown for the run's latest attempt), and unpack it
-   into a new, empty folder.
-   It is the folder the installer put on GitHub's machine, so it is what the
-   installer puts on a PC. Run the leak scanner over that folder (from the
-   scanner's own folder):
+2. **Download the two things to check.** On the run page, download the
+   artifact named `program-folder-attempt-<N>`, where `<N>` is the run attempt
+   named in the draft's notes (the attempt of the build, which can be lower
+   than the number shown for the run's latest attempt). Unpack it into a new,
+   empty folder. It is the folder the installer put on GitHub's machine, so it
+   is what the installer puts on a PC. Then download the installer and its
+   `.sha256` file from the draft release into a second new, empty folder, with
+   nothing else in it.
+3. **Run the check.** Open PowerShell in your copy of the repository and run
+   the check with the project's own Python. Put the leak scanner's folder on
+   the search path first, so the check can find the scanner:
 
    ```
-   python -m leakguard scan --tree "<the new folder>"
+   $env:PYTHONPATH = "<the leak scanner's folder>"
+   .venv\Scripts\python publish_check.py "<the program folder>" "<the setup folder>"
    ```
 
-   This looks for your name, your home folder and other personal details that
-   must never be inside a published program. On the first release it
-   reported 111 findings, none of them yours. Expect the same two kinds each
-   time, and check each before you accept it:
+   The check runs the leak scanner (`leakguard scan --tree`) over both
+   folders. The scanner looks for your name, your home folder and other
+   personal details that must never be inside a published program. For each
+   file with findings, the check prints the file, how many findings it has,
+   the kind of each finding, and its verdict: "accepted" or "NOT ACCEPTED",
+   with the reason. It never prints the text a finding matched. It also
+   compares the setup file with its `.sha256` file and prints the setup
+   file's SHA-256 digest. Its last line is either "Nothing left to judge" or
+   the number of findings that need your judgment.
 
-   - **The uninstall log**, `unins000.dat` (and `unins000.exe` beside it). The
-     installer writes these on the PC it installs on; they are not inside the
-     installer. In the artifact they name the home folder of GitHub's own
-     build account, `runneradmin`. Accept these when that is the only account
-     named. Any other name there is a real finding.
-   - **Qt's own files** under `_internal\PySide6` (for example `Qt6Core.dll`,
-     `Qt6Gui.dll`, `Qt6Widgets.dll` and the plugins). They carry paths from the
-     machines Qt was built on, and Qt's built-in lists of place names and
-     languages can hold a word that is also on your personal list. Accept a
-     finding in one of these files only when the file is the unchanged
-     original: compare its SHA-256 with the same file in the PySide6 package
-     in the project's environment (`.venv\Lib\site-packages\PySide6`), installed
-     from the pinned requirements. The same digest means the project added
-     nothing to it. A different digest is a real finding.
+   Some findings are expected on every release, and the check accepts only
+   these two kinds, and only after it has proven each one again on the files
+   in front of it:
 
-   A finding in any other file, above all in `StreamMedic.exe` or under
-   `_internal\streammedic`, is real: do not publish until it is understood.
-3. **Scan the setup file itself.** Download the installer from the draft
-   release into a second new, empty folder (nothing else in it). Run the
-   scanner over that folder:
+   - **The uninstall log**, `unins000.dat` at the top of the program folder.
+     The installer writes it on the PC it installs on, so in the artifact it
+     names the home folder of GitHub's own build account, `runneradmin`. The
+     check reads the file itself and lists every account name in it. It
+     accepts the file's findings only when all of them are home-folder paths
+     and `runneradmin` is the only account named. Any other name, or any other
+     kind of finding in that file, is not accepted.
+   - **Qt's own files**, under `_internal\PySide6` or `_internal\shiboken6`.
+     They carry paths from the machines Qt was built on, and Qt's built-in
+     lists of place names and languages can hold a word that is also on your
+     personal list. The check accepts a file's findings only when the file is
+     byte for byte the same as the file in the PySide6 package installed in
+     the project's environment (the same SHA-256 digest), and that package is
+     at the version pinned in the `requirements` folder. A different digest,
+     a file the package does not have, or another version is not accepted,
+     and the check says which.
+
+   Everything else is not accepted: a finding in any other file (above all in
+   the program file or under `_internal\streammedic`), any finding in the
+   setup file's folder, and any line of the scanner's report the check cannot
+   read. On the first release the scanner reported 111 findings: 100 in the
+   uninstall log and 11 in six Qt files. All were accepted.
+
+   If the check says it cannot run the leak scanner, the scanner's folder is
+   not on the search path. Set it as above and run the check again.
+4. **Read the result.** All three of these must hold before you publish:
+   - The last line is "Nothing left to judge".
+   - The setup file's SHA-256 digest the check printed is the same as the
+     SHA-256 in the run summary and the same as the code in the draft's notes.
+     The check has already compared it with the draft's `.sha256` file.
+   - You ran the check on the files of the attempt named in the draft's notes.
+
+   If the last line says that findings need your judgment, do not publish.
+   Look at each line marked "NOT ACCEPTED". For a finding in a file, run the
+   scanner on its own over that folder to see the masked text and the file
+   (from the scanner's own folder):
 
    ```
-   python -m leakguard scan --tree "<the folder with the setup file>"
+   python -m leakguard scan --tree "<the folder>"
    ```
 
-   It must report nothing. This covers the wrapper around the program, which
-   the scan in step 2 does not see.
-4. **Compare the digest of the setup file.** In that same folder, run:
-
-   ```
-   Get-FileHash -Algorithm SHA256 "<the downloaded installer>"
-   ```
-
-   The code it prints must be the same as the SHA-256 in the run summary, the
-   same as the code in the draft's notes, and the same as the code inside the
-   draft's `.sha256` file. All four must agree.
+   Find out where the finding comes from and fix it in the source. A finding
+   in the program file or under `_internal\streammedic` is always real. Then
+   make a new release under the next version number. Never change the check's
+   rules to make a release pass.
 
 ## If a release already exists for the tag
 

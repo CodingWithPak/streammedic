@@ -668,7 +668,7 @@ class TestReleasingGuide:
         for needle in (
             "program-folder-attempt-",
             "leakguard scan --tree",
-            "Get-FileHash -Algorithm SHA256",
+            "publish_check.py",
             "run summary",
         ):
             assert needle in self.text, needle
@@ -715,9 +715,51 @@ class TestReleasingGuide:
         assert "delete the draft" in self.text.lower()
         assert "never replaces files" in self.text
 
+    def check_section(self):
+        """The text of "The check before publishing", spaces made single."""
+        start = self.text.index("## The check before publishing")
+        end = self.text.index("\n## ", start + 5)
+        return self.text[start:end]
+
     def test_it_scans_the_installed_folder_and_the_setup_file(self):
-        assert "Scan the installed program folder" in self.text
-        assert "Scan the setup file itself" in self.text
-        assert self.text.count("leakguard scan --tree") == 2
-        assert "run summary" in self.text
-        assert "Do all four parts" in self.text
+        section = self.check_section()
+        flat = " ".join(section.split())
+        assert "Do all four parts" in flat
+        assert "Download the two things to check" in flat
+        assert "second new, empty folder, with nothing else in it" in flat
+        assert re.search(
+            r'publish_check\.py "<the program folder>" "<the setup folder>"',
+            section,
+        )
+        assert "run summary" in flat
+        assert "draft's notes" in flat
+
+    def test_it_states_the_two_rules_and_what_is_never_accepted(self):
+        flat = " ".join(self.check_section().split())
+        for needle in (
+            "`unins000.dat` at the top of the program folder",
+            "`runneradmin` is the only account named",
+            r"`_internal\PySide6` or `_internal\shiboken6`",
+            "same SHA-256 digest",
+            "version pinned in the `requirements` folder",
+            r"under `_internal\streammedic`",
+            "any finding in the setup file's folder",
+            "cannot read",
+            "never prints the text a finding matched",
+            "Never change the check's rules",
+        ):
+            assert needle in flat, needle
+        # The by-hand way of judging findings is gone, not kept beside it.
+        assert "Accept these when" not in flat
+        assert "Get-FileHash" not in flat
+
+    def test_it_quotes_the_checks_own_last_lines(self):
+        flat = " ".join(self.check_section().split())
+        script = (ROOT / "publish_check.py").read_text(encoding="utf-8")
+        for words in (
+            "Nothing left to judge",
+            "need your judgment",
+            "NOT ACCEPTED",
+        ):
+            assert words in flat, words
+            assert words in script, words
